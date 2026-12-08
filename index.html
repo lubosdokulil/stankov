@@ -3,1188 +3,402 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Odhalování pokročilého e-mailového phishingu</title>
-    <!-- Načtení Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Písmo Inter -->
+    <title>Návnada – podvodné e-maily</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23082A3D'/%3E%3Cg fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18.5' cy='7' r='1.8'/%3E%3Cpath d='M18.5 9v9.5a5.5 5.5 0 0 1-11 0V15l2.8 2.8'/%3E%3C/g%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f1f5f9;
-            color: #0f172a;
-        }
-        /* Plynulý přechod slidů */
-        .slide-fade {
-            animation: fadeIn 0.25s ease-out;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* Zvýraznění prvků v řízeném rozboru (Slidy 2-5) */
-        .theory-target {
-            transition: all 0.25s ease;
-            border-radius: 6px;
-            position: relative;
-        }
-        .theory-target.active-focus {
-            outline: 3px solid #f59e0b;
-            outline-offset: 2px;
-            background-color: rgba(245, 158, 11, 0.14);
-            box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.2);
-            z-index: 20;
-        }
-        .theory-target.past-focus {
-            outline: 2px dashed #cbd5e1;
-            outline-offset: 2px;
-        }
-
-        /* Klikací zóny v praktických úkolech (Slidy 6 a 7) */
-        .clue-zone {
-            cursor: pointer;
-            transition: all 0.15s ease;
-            border-radius: 6px;
-            position: relative;
-        }
-        .clue-zone:hover:not(.locked) {
-            outline: 2px dashed #4f46e5;
-            outline-offset: 2px;
-            background-color: rgba(79, 70, 229, 0.05);
-        }
-        .clue-zone.selected {
-            outline: 3px solid #ef4444 !important;
-            outline-offset: 2px;
-            background-color: rgba(239, 68, 68, 0.09) !important;
-        }
-        .clue-zone.selected::after {
-            content: "!";
-            position: absolute;
-            top: -9px;
-            right: -9px;
-            width: 20px;
-            height: 20px;
-            background-color: #ef4444;
-            color: white;
-            font-size: 11px;
-            font-weight: 800;
-            border-radius: 9999px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-            z-index: 30;
-        }
-
-        /* Stavy po vyhodnocení případu */
-        .clue-zone.eval-correct {
-            outline: 3px solid #10b981 !important;
-            background-color: rgba(16, 185, 129, 0.1) !important;
-        }
-        .clue-zone.eval-correct::after {
-            content: "✓";
-            background-color: #10b981;
-        }
-        .clue-zone.eval-missed {
-            outline: 3px dashed #f59e0b !important;
-            background-color: rgba(245, 158, 11, 0.1) !important;
-        }
-        .clue-zone.eval-false {
-            outline: 2px solid #94a3b8 !important;
-            background-color: rgba(148, 163, 184, 0.15) !important;
-            opacity: 0.7;
-        }
-        .clue-zone.eval-false::after {
-            content: "×";
-            background-color: #64748b;
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&family=Atkinson+Hyperlegible+Mono:wght@400..600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/app.css">
 </head>
-<body class="min-h-screen flex flex-col justify-between">
+<body>
 
-    <!-- HORNÍ NAVIGAČNÍ LIŠTA S UKAZATELEM POSTUPU -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-        <div class="w-full bg-slate-200 h-1.5">
-            <div id="progress-bar" class="bg-indigo-600 h-1.5 transition-all duration-300" style="width: 11%;"></div>
+<header class="topbar">
+    <div class="topbar__inner">
+        <div class="brand">
+            <span class="brand__mark"><svg class="ic" aria-hidden="true"><use href="#i-hook"/></svg></span>
+            <div class="brand__name">Návnada</div>
         </div>
 
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900 text-white font-extrabold text-sm">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                </span>
-                <div>
-                    <div class="text-sm font-bold text-slate-900 leading-tight">Analýza podvodných e-mailů</div>
-                    <div id="step-label" class="text-xs text-slate-500">Úvod</div>
+        <nav class="stepper" aria-label="Postup">
+            <ol>
+                <li><span class="stepper__dot"><span>1</span><svg class="ic"><use href="#i-check"/></svg></span><span class="stepper__label">Úvod</span></li>
+                <li><span class="stepper__dot"><span>2</span><svg class="ic"><use href="#i-check"/></svg></span><span class="stepper__label">Ukázka</span></li>
+                <li><span class="stepper__dot"><span>3</span><svg class="ic"><use href="#i-check"/></svg></span><span class="stepper__label">Vyzkoušejte si</span></li>
+            </ol>
+        </nav>
+
+        <div class="topbar__end">
+            <nav class="parts" aria-label="Části">
+                <a href="index.html" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>E-maily</span></a>
+                <a href="web.html"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>Weby</span></a>
+            </nav>
+            <button type="button" class="btn btn--ghost btn--sm" data-action="restart" aria-label="Začít znovu od začátku"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-restart"/></svg><span>Začít znovu</span></button>
+        </div>
+    </div>
+</header>
+
+<main class="stage">
+
+    <!-- =============================================================== -->
+    <!-- ÚVOD                                                            -->
+    <!-- =============================================================== -->
+    <section class="view intro" data-view="intro">
+        <div class="intro__copy">
+            <p class="intro__module"><span>Část 1 ze 2</span></p>
+            <h1>Poznáte podvodný e-mail?</h1>
+            <p class="lead">Phishing je podvod, při kterém se někdo vydává za banku, školu nebo úřad. Chce z vás vylákat heslo nebo peníze.</p>
+
+            <ul class="signs">
+                <li><span class="signs__ic"><svg class="ic ic--sm"><use href="#i-user"/></svg></span><span>Tváří se jako někdo, komu věříte.</span></li>
+                <li><span class="signs__ic"><svg class="ic ic--sm"><use href="#i-key"/></svg></span><span>Chce heslo, kód z SMS nebo údaje z karty.</span></li>
+                <li><span class="signs__ic"><svg class="ic ic--sm"><use href="#i-clock"/></svg></span><span>Spěchá a straší: „do hodiny“, „pokuta“, „zablokování“.</span></li>
+            </ul>
+
+            <button type="button" class="btn btn--primary btn--lg" data-action="start">Začít<svg class="ic ic--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+        </div>
+
+        <div class="intro__art">
+            <div class="bait" data-swing aria-hidden="true">
+                <div class="bait__line" data-swing-line></div>
+                <svg class="bait__hook" data-swing-hook viewBox="0 0 24 34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="2.6" r="1.9"/><path d="M14 4.5V23a5 5 0 0 1-10 0v-5l2.8 2.8"/></svg>
+                <div class="bait__card">
+                    <div class="bait__bar">Doručená pošta <span>4 nové</span></div>
+                    <div class="irow">
+                        <span class="avatar avatar--sm" style="--av:#7B61C9">T</span>
+                        <div class="irow__txt"><strong>Třídní učitelka</strong><span>Výlet do Brna: přihlášky do pátku</span></div>
+                        <time>9:02</time>
+                    </div>
+                    <div class="irow irow--bait" data-swing-body>
+                        <span class="avatar avatar--sm" style="--av:#12924A">A</span>
+                        <div class="irow__txt"><strong>Air Bank Péče o klienty</strong><span>Důležité: Dočasné omezení vaší platební karty</span></div>
+                        <time>11:24</time>
+                        <span class="bait__flag"><svg class="ic"><use href="#i-flag"/></svg></span>
+                    </div>
+                    <div class="irow">
+                        <span class="avatar avatar--sm" style="--av:#D97706">Š</span>
+                        <div class="irow__txt"><strong>Školní jídelna</strong><span>Jídelníček na příští týden</span></div>
+                        <time>po</time>
+                    </div>
+                    <div class="irow">
+                        <span class="avatar avatar--sm" style="--av:#0E7490">K</span>
+                        <div class="irow__txt"><strong>Městská knihovna</strong><span>Připomínka: vrácení knih</span></div>
+                        <time>pá</time>
+                    </div>
                 </div>
             </div>
+        </div>
+    </section>
 
-            <div class="flex items-center gap-2 sm:gap-3">
-                <button onclick="resetStation()" title="Vymazat vše a začít znovu" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 transition-colors">
-                    Začít znovu
-                </button>
+    <!-- =============================================================== -->
+    <!-- UKÁZKA: 4 TRIKY (spotlight)                                     -->
+    <!-- =============================================================== -->
+    <section class="view" data-view="tour" hidden>
+        <div class="view-head">
+            <h1>Jak poznat podvodný e-mail</h1>
+        </div>
+
+        <div class="workspace workspace--tour">
+            <div class="win" aria-label="Ukázkový e-mail">
+                <div class="mail-top" aria-hidden="true">
+                    <span class="mi"><svg class="ic"><use href="#i-menu"/></svg></span>
+                    <div class="mail-logo"><span class="mail-logo__mark"><svg class="ic"><use href="#i-mail"/></svg></span><span>Pošta</span></div>
+                    <div class="mail-search"><svg class="ic"><use href="#i-search"/></svg><span>Hledat v poště</span></div>
+                    <div class="mail-top__end"><span class="mi"><svg class="ic"><use href="#i-help"/></svg></span><span class="mi"><svg class="ic"><use href="#i-grid"/></svg></span><span class="avatar avatar--sm" style="--av:#C2410C">J</span></div>
+                </div>
+                <div class="mail-body">
+                    <nav class="mail-nav" aria-hidden="true">
+                        <span class="mail-compose"><svg class="ic"><use href="#i-pencil"/></svg><span>Napsat</span></span>
+                        <a class="is-active"><svg class="ic"><use href="#i-inbox"/></svg><span class="mail-nav__lbl">Doručená pošta</span><span class="mail-nav__count">4</span></a>
+                        <a><svg class="ic"><use href="#i-star"/></svg><span class="mail-nav__lbl">S hvězdičkou</span></a>
+                        <a><svg class="ic"><use href="#i-clock"/></svg><span class="mail-nav__lbl">Odložené</span></a>
+                        <a><svg class="ic"><use href="#i-send"/></svg><span class="mail-nav__lbl">Odeslané</span></a>
+                        <a><svg class="ic"><use href="#i-file"/></svg><span class="mail-nav__lbl">Koncepty</span></a>
+                        <a><svg class="ic"><use href="#i-report"/></svg><span class="mail-nav__lbl">Spam</span></a>
+                    </nav>
+                    <div class="mail-main">
+                        <div class="mail-toolbar" aria-hidden="true">
+                            <span class="mi"><svg class="ic"><use href="#i-arrow-left"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-archive"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-report"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-trash"/></svg></span>
+                            <span class="mail-toolbar__sep"></span>
+                            <span class="mi"><svg class="ic"><use href="#i-mail"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-clock"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-folder"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-more"/></svg></span>
+                            <span class="mail-toolbar__pager">1 z 248</span>
+                        </div>
+
+                        <article class="msg">
+                            <div class="msg__subject">
+                                <h3>Povinná migrace školních účtů Google Workspace</h3>
+                                <span class="msg__label">Doručená pošta</span>
+                            </div>
+                            <div class="msg__head">
+                                <span class="avatar avatar--lg" style="--av:#1A73E8">I</span>
+                                <div class="msg__from">
+                                    <span class="msg__sender"><strong>IT Správce Školy</strong> <span class="msg__addr">&lt;podpora@skolni-google-admin.cz&gt;</span></span>
+                                    <div><button type="button" class="msg__to" data-action="details" aria-controls="det-tour" aria-expanded="true">komu: mně<svg class="ic"><use href="#i-chevron-down"/></svg></button></div>
+                                </div>
+                                <div class="msg__meta">
+                                    <span class="msg__time">8:14 (před 2 hodinami)</span>
+                                    <span class="mi"><svg class="ic"><use href="#i-star"/></svg></span>
+                                    <span class="mi"><svg class="ic"><use href="#i-reply"/></svg></span>
+                                    <span class="mi"><svg class="ic"><use href="#i-more"/></svg></span>
+                                </div>
+                            </div>
+
+                            <div class="msg__details" id="det-tour">
+                                <div id="tour-1" class="kv-group">
+                                    <div class="kv"><span class="kv__k">od:</span><span class="kv__v">IT Správce Školy &lt;podpora@skolni-google-admin.cz&gt;</span></div>
+                                    <div class="kv"><span class="kv__k">Return-Path:</span><span class="kv__v">&lt;bounce@mailer-xyz.ru&gt;</span></div>
+                                    <div class="kv"><span class="kv__k">SPF a DKIM:</span><span class="kv__v">FAIL (neověřeno)</span></div>
+                                </div>
+                                <div id="tour-3" class="kv-group">
+                                    <div class="kv"><span class="kv__k">komu:</span><span class="kv__v">undisclosed-recipients:; (skrytá kopie)</span></div>
+                                    <div class="kv"><span class="kv__k">odpověď na:</span><span class="kv__v">it.podpora.overeni@gmail.com</span></div>
+                                </div>
+                                <div class="kv"><span class="kv__k">datum:</span><span class="kv__v">8. 12. 2026 8:14</span></div>
+                            </div>
+
+                            <div class="msg__content">
+                                <p>Dobrý den,</p>
+                                <p>z důvodu přechodu školní domény na nové zabezpečení je nutné potvrdit platnost vašeho studentského účtu. <strong>Účty nepotvrzené do 14:00 budou automaticky pozastaveny</strong> a ztratíte přístup ke Google Učebně.</p>
+                                <p><span id="tour-2" style="display:inline-block"><a href="#" class="em-btn" style="--brand:#1A73E8" data-href="https://accounts.google.com.security-auth-check.net/login">Ověřit školní účet Google</a></span></p>
+                                <p>S pozdravem<br>IT správa školy</p>
+                            </div>
+
+                            <div class="msg__attach">
+                                <div class="msg__attach-title"><svg class="ic ic--sm"><use href="#i-clip"/></svg>1 příloha</div>
+                                <div class="att" id="tour-4">
+                                    <span class="att__ic"></span>
+                                    <div class="att__txt"><div class="att__name">Protokol_zabezpeceni.pdf.html</div><div class="att__size">96 KB</div></div>
+                                    <svg class="ic"><use href="#i-download"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="msg__actions" aria-hidden="true">
+                                <span class="pill"><svg class="ic"><use href="#i-reply"/></svg>Odpovědět</span>
+                                <span class="pill"><svg class="ic"><use href="#i-forward"/></svg>Přeposlat</span>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+                <div class="status-bubble" aria-live="polite"></div>
             </div>
+
+            <aside class="panel tour-card" aria-live="polite">
+                <div class="tour-card__top">
+                    <span class="tour-count" id="tour-count"></span>
+                    <div class="segs" id="tour-segs"></div>
+                </div>
+                <div class="tour-card__body">
+                    <h2 id="tour-title"></h2>
+                    <p class="tour-card__desc" id="tour-desc"></p>
+                    <div class="tip">
+                        <svg class="ic"><use href="#i-shield"/></svg>
+                        <div><strong>Jak se bránit</strong><p id="tour-tip"></p></div>
+                    </div>
+                </div>
+                <div class="tour-card__nav">
+                    <button type="button" class="btn btn--secondary" data-action="tour-prev"><svg class="ic ic--sm"><use href="#i-chevron-left"/></svg>Zpět</button>
+                    <button type="button" class="btn btn--primary" data-action="tour-next"><span id="tour-next-label">Další trik</span><svg class="ic ic--sm"><use href="#i-chevron-right"/></svg></button>
+                </div>
+            </aside>
         </div>
-    </header>
-
-    <!-- HLAVNÍ OBSAHOVÁ PLOCHA -->
-    <main class="flex-grow flex items-center justify-center px-4 sm:px-6 py-6">
-        <div class="max-w-6xl w-full">
-
-            <!-- ================================================================= -->
-            <!-- SLIDE 1: ÚVODNÍ OBRAZOVKA                                         -->
-            <!-- ================================================================= -->
-            <section id="slide-1" class="slide-fade max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12 text-center space-y-6">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 mx-auto">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
-                </div>
-
-                <div class="space-y-3">
-                    <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">Bezpečnostní simulátor</div>
-                    <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                        Odhalování pokročilého e-mailového phishingu
-                    </h1>
-                    <p class="text-base text-slate-600 leading-relaxed pt-2">
-                        Moderní podvodné e-maily už neobsahují pravopisné chyby. Útočníci maskují odkazy, falšují hlavičky zpráv a schovávají škodlivý kód do zaheslovaných příloh. Projděte si ukázkový rozbor a poté otestujte svou pozornost na dvou reálných případech.
-                    </p>
-                </div>
-
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left text-xs sm:text-sm text-slate-700 space-y-1.5">
-                    <div class="font-bold text-slate-900">Přehled částí:</div>
-                    <div>1. Rozbor 4 pokročilých technik útočníků (ukázka bezpečnostního upozornění).</div>
-                    <div>2. <strong>Případ 1:</strong> Analýza bankovního e-mailu (8 skrytých stop).</div>
-                    <div>3. <strong>Případ 2:</strong> Analýza falešné datové schránky (8 skrytých stop) a závěrečné otázky.</div>
-                </div>
-
-                <div class="pt-2">
-                    <button onclick="goToSlide(2)" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-bold rounded-xl shadow-md hover:shadow-lg transition-all">
-                        Spustit analýzu
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                        </svg>
-                    </button>
-                </div>
-            </section>
-
-            <!-- ================================================================= -->
-            <!-- SLIDY 2 AŽ 5: ŘÍZENÝ ROZBOR UKÁZKY (GOOGLE WORKSPACE / ŠKOLNÍ IT) -->
-            <!-- ================================================================= -->
-            <section id="slide-theory" class="hidden slide-fade space-y-6">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    
-                    <!-- LEVÁ ČÁST: MAKETA E-MAILOVÉHO KLIENTA (7 sloupců) -->
-                    <div class="lg:col-span-7 bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden relative">
-                        <!-- Lišta klienta -->
-                        <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="ml-1 text-xs font-semibold text-slate-600">Školní Webmail • Doručená pošta</span>
-                            </div>
-                            <span class="text-xs text-slate-400">Dnes, 08:14</span>
-                        </div>
-
-                        <!-- Hlavička e-mailu -->
-                        <div class="p-4 sm:p-5 bg-slate-50/80 border-b border-slate-200 space-y-2.5 text-xs sm:text-sm">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="text-base font-bold text-slate-900">
-                                    Povinná migrace školních účtů Google Workspace
-                                </h3>
-                                <button type="button" onclick="toggleTheoryHeaders()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded border border-indigo-200">
-                                    Zobrazit technické hlavičky
-                                </button>
-                            </div>
-
-                            <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-1.5">
-                                <!-- BOD 1: ODESÍLATEL + RETURN-PATH -->
-                                <div id="theory-target-1" class="theory-target p-1.5 space-y-1">
-                                    <div class="flex flex-wrap items-baseline gap-x-2">
-                                        <span class="text-slate-400 font-medium w-24 shrink-0">Odesílatel:</span>
-                                        <span class="font-bold text-slate-900">IT Správce Školy</span>
-                                        <span class="font-mono text-xs text-slate-700">&lt;podpora@skolni-google-admin.cz&gt;</span>
-                                    </div>
-                                    <div id="theory-tech-headers" class="pt-1 border-t border-slate-100 space-y-1 text-xs font-mono">
-                                        <div class="flex flex-wrap gap-x-2">
-                                            <span class="text-slate-400 w-24 shrink-0">Return-Path:</span>
-                                            <span class="text-red-600 font-semibold">&lt;bounce@mailer-xyz.ru&gt;</span>
-                                        </div>
-                                        <div class="flex flex-wrap gap-x-2">
-                                            <span class="text-slate-400 w-24 shrink-0">SPF / DKIM:</span>
-                                            <span class="text-red-600 font-semibold">FAIL (Neověřeno)</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- BOD 3: SKRYTÁ KOPIE A REPLY-TO -->
-                                <div id="theory-target-3" class="theory-target p-1.5 space-y-1">
-                                    <div class="flex flex-wrap items-baseline gap-x-2">
-                                        <span class="text-slate-400 font-medium w-24 shrink-0">Komu:</span>
-                                        <span class="font-mono text-xs text-slate-600">undisclosed-recipients:; (Skrytá kopie)</span>
-                                    </div>
-                                    <div class="flex flex-wrap items-baseline gap-x-2">
-                                        <span class="text-slate-400 font-medium w-24 shrink-0">Odpovědět:</span>
-                                        <span class="font-mono text-xs text-slate-700">it.podpora.overeni@gmail.com</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tělo ukázkového e-mailu -->
-                        <div class="p-5 sm:p-6 text-sm text-slate-800 space-y-4 leading-relaxed">
-                            <p>Dobrý den,</p>
-                            <p>
-                                z důvodu přechodu školní domény na nové zabezpečení je nutné potvrdit platnost vašeho studentkého účtu. <strong class="text-slate-900">Účty nepotvrzené do 14:00 budou automaticky pozastaveny</strong> a ztratíte přístup ke Google Učebně.
-                            </p>
-
-                            <!-- BOD 2: KLAMAVÁ SUBDOMÉNA V ODKAZU -->
-                            <div id="theory-target-2" class="theory-target p-2.5 inline-block">
-                                <a href="javascript:void(0)"
-                                   onmouseenter="showUrlTooltip('theory-tooltip', 'https://accounts.google.com.security-auth-check.net/login')"
-                                   onmouseleave="hideUrlTooltip('theory-tooltip')"
-                                   class="bg-indigo-600 text-white font-semibold px-5 py-2.5 rounded-lg shadow-sm inline-block text-sm">
-                                    Ověřit školní účet Google
-                                </a>
-                                <div class="mt-2 text-xs font-mono text-slate-600 bg-slate-100 px-2.5 py-1 rounded border border-slate-200">
-                                    Cíl odkazu: <span class="font-semibold text-slate-900">https://accounts.google.com.security-auth-check.net/login</span>
-                                </div>
-                            </div>
-
-                            <!-- BOD 4: PŘÍLOHA S DVOJITOU PŘÍPONOU -->
-                            <div id="theory-target-4" class="theory-target p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs shrink-0">
-                                        FILE
-                                    </div>
-                                    <div>
-                                        <div class="font-mono text-xs font-bold text-slate-900">Protokol_zabezpeceni.pdf.html</div>
-                                        <div class="text-[11px] text-slate-500">96 KB • Záložní formulář pro přihlášení</div>
-                                    </div>
-                                </div>
-                                <span class="text-xs font-semibold text-indigo-600">Otevřít</span>
-                            </div>
-                        </div>
-
-                        <!-- Simulovaný stavový řádek prohlížeče vlevo dole -->
-                        <div id="theory-tooltip" class="hidden bg-slate-800 text-white text-[11px] font-mono px-3 py-1 truncate"></div>
-                    </div>
-
-                    <!-- PRAVÁ ČÁST: VYSVĚTLOVACÍ PANEL (5 sloupců) -->
-                    <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-6 sm:p-7 flex flex-col justify-between space-y-6">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between">
-                                <span id="theory-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                                    Ukázka 1 z 4
-                                </span>
-                                <span class="text-xs font-medium text-slate-400">Rozbor útoku</span>
-                            </div>
-
-                            <h2 id="theory-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
-                                1. Podvržený odesílatel a Return-Path
-                            </h2>
-
-                            <p id="theory-desc" class="text-sm sm:text-base text-slate-700 leading-relaxed">
-                                Útočník zaregistroval falešnou doménu <code class="bg-slate-100 px-1.5 py-0.5 rounded text-red-600 font-semibold">skolni-google-admin.cz</code>. Když ale rozklikneš technické hlavičky zprávy, řádek <strong>Return-Path</strong> odhalí skutečný server v Rusku (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-red-600">mailer-xyz.ru</code>) a kontrola <strong>SPF</strong> selhala.
-                            </p>
-
-                            <div class="bg-indigo-50/70 border border-indigo-100 rounded-lg p-4">
-                                <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1">Na co se zaměřit:</div>
-                                <p id="theory-tip" class="text-sm font-medium text-slate-800">
-                                    V obou následujících případech nezapomeňte rozkliknout tlačítko „Zobrazit podrobnosti hlavičky“!
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                            <button onclick="prevSlide()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
-                                ← Zpět
-                            </button>
-                            <button onclick="nextSlide()" class="flex-grow sm:flex-grow-0 inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg shadow-sm transition-colors">
-                                <span id="theory-next-btn">Další technika (2/4)</span>
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ================================================================= -->
-            <!-- SLIDE 6: PRAKTICKÝ PŘÍPAD A (AIR BANK – 8 STOP + 3 NÁVNADY)       -->
-            <!-- ================================================================= -->
-            <section id="slide-caseA" class="hidden slide-fade space-y-5">
-                <!-- Zadání Případu A -->
-                <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full">Případ 1 z 2 • Bankovnictví</span>
-                            <span class="text-xs font-medium text-slate-400">8 varovných signálů + 3 bezpečné prvky</span>
-                        </div>
-                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">
-                            Prozkoumejte e-mail z Air Bank a označte 8 podezřelých částí
-                        </h2>
-                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-                            Tip: Rozklikněte <strong>podrobnosti hlavičky</strong> a najeďte myší na tlačítko (nebo přečtěte náhled adresy), abyste viděli skutečný cíl odkazu.
-                        </p>
-                    </div>
-                    <div class="shrink-0 flex items-center gap-3">
-                        <div class="bg-slate-100 px-4 py-2 rounded-lg text-center border border-slate-200">
-                            <div class="text-[11px] font-semibold uppercase text-slate-500">Označeno</div>
-                            <div id="counter-caseA" class="text-xl font-extrabold text-indigo-600">0 / 8</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Maketa e-mailu Air Bank (8 sloupců) -->
-                    <div class="lg:col-span-8 bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden relative">
-                        <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="ml-1 text-xs font-semibold text-slate-600">Doručená pošta • Air Bank</span>
-                            </div>
-                            <span class="text-xs text-slate-400">Dnes, 11:24</span>
-                        </div>
-
-                        <!-- Hlavička zprávy -->
-                        <div class="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 space-y-3 text-xs sm:text-sm">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="font-bold text-base text-slate-900">
-                                    Důležité: Dočasné omezení vaší platební karty
-                                </div>
-                                <button type="button" id="btn-header-caseA" onclick="toggleHeaders('headers-caseA', 'btn-header-caseA')" class="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-200 transition-colors">
-                                    + Zobrazit podrobnosti hlavičky
-                                </button>
-                            </div>
-
-                            <div class="bg-white p-3.5 rounded-lg border border-slate-200 space-y-1.5">
-                                <!-- STOPA A1: Falešná doména odesílatele -->
-                                <div data-case="A" data-id="A1" onclick="toggleClue(this)" class="clue-zone p-1 flex flex-wrap items-baseline gap-x-2">
-                                    <span class="text-slate-400 font-medium w-24 shrink-0">Odesílatel:</span>
-                                    <span class="font-bold text-slate-900">Air Bank Péče o klienty</span>
-                                    <span class="font-mono text-xs text-slate-700">&lt;podpora@airbank-klientska-zona.cz&gt;</span>
-                                </div>
-
-                                <div class="flex flex-wrap items-baseline gap-x-2 p-1">
-                                    <span class="text-slate-400 font-medium w-24 shrink-0">Komu:</span>
-                                    <span class="font-mono text-xs text-slate-600">klient@mojeschranka.cz</span>
-                                </div>
-
-                                <!-- Rozbalovací technické hlavičky -->
-                                <div id="headers-caseA" class="hidden pt-2 mt-1 border-t border-slate-200 space-y-1.5 bg-slate-50 p-2.5 rounded">
-                                    <!-- STOPA A2: Reply-To na Seznam.cz -->
-                                    <div data-case="A" data-id="A2" onclick="toggleClue(this)" class="clue-zone p-1 flex flex-wrap items-baseline gap-x-2">
-                                        <span class="text-slate-500 font-mono text-xs w-24 shrink-0">Reply-To:</span>
-                                        <span class="font-mono text-xs text-slate-800">overeni.klientu.air@seznam.cz</span>
-                                    </div>
-                                    <!-- STOPA A3: SPF: FAIL -->
-                                    <div data-case="A" data-id="A3" onclick="toggleClue(this)" class="clue-zone p-1 flex flex-wrap items-baseline gap-x-2">
-                                        <span class="text-slate-500 font-mono text-xs w-24 shrink-0">SPF-Status:</span>
-                                        <span class="font-mono text-xs text-slate-800">FAIL (Odesílací server není autorizován pro doménu airbank.cz)</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tělo e-mailu Air Bank -->
-                        <div class="p-5 sm:p-6 text-sm text-slate-800 space-y-4 leading-relaxed">
-                            <!-- STOPA A4: Neosobní oslovení i přes tvrzení o konkrétní blokaci -->
-                            <p data-case="A" data-id="A4" onclick="toggleClue(this)" class="clue-zone p-1.5 inline-block font-medium">
-                                Vážený kliente,
-                            </p>
-
-                            <p>
-                                náš bezpečnostní systém zaznamenal podezřelý pokus o platbu vaší kartou v zahraničním e-shopu. Z preventivních důvodů jsme dočasně pozastavili odchozí transakce.
-                            </p>
-
-                            <!-- STOPA A5: Časový nátlak 45 minut -->
-                            <div data-case="A" data-id="A5" onclick="toggleClue(this)" class="clue-zone p-2.5 bg-slate-50 border-l-4 border-emerald-600 rounded-r-lg">
-                                <p>
-                                    Pokud neprovedete ověření totožnosti nejpozději <strong>do 45 minut od přijetí této zprávy</strong>, bude vaše karta trvale zablokována a za vystavení nové vám bude účtován poplatek 490 Kč.
-                                </p>
-                            </div>
-
-                            <!-- STOPA A6:klamavá subdoména + nezabezpečené http:// -->
-                            <div data-case="A" data-id="A6" onclick="toggleClue(this)" class="clue-zone p-2.5 inline-block">
-                                <a href="javascript:void(0)"
-                                   onmouseenter="showUrlTooltip('tooltip-caseA', 'http://ib.airbank.cz.overeni-klienta.info/auth')"
-                                   onmouseleave="hideUrlTooltip('tooltip-caseA')"
-                                   class="bg-emerald-600 text-white font-semibold px-5 py-2.5 rounded-lg shadow-sm inline-block text-sm">
-                                    Odblokovat kartu v internetovém bankovnictví
-                                </a>
-                                <div class="mt-2 text-xs font-mono text-slate-600 bg-slate-100 px-2.5 py-1 rounded border border-slate-200">
-                                    Odkaz vede na: <span class="text-slate-900 font-semibold">http://ib.airbank.cz.overeni-klienta.info/auth</span>
-                                </div>
-                            </div>
-
-                            <!-- STOPA A7: Požadavek na PIN a CVV -->
-                            <p data-case="A" data-id="A7" onclick="toggleClue(this)" class="clue-zone p-2 bg-slate-50 rounded-lg">
-                                Pro rychlé potvrzení si připravte přihlašovací údaje, <strong>PIN ke kartě a třímístný CVV kód</strong> ze zadní strany karty.
-                            </p>
-
-                            <!-- STOPA A8: Dvojitá přípona .pdf.exe -->
-                            <div data-case="A" data-id="A8" onclick="toggleClue(this)" class="clue-zone p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
-                                        PDF
-                                    </div>
-                                    <div>
-                                        <div class="font-mono text-xs font-bold text-slate-900">Vypis_blokace_2026.pdf.exe</div>
-                                        <div class="text-[11px] text-slate-500">284 KB • Detailní protokol transakce</div>
-                                    </div>
-                                </div>
-                                <span class="text-xs font-semibold text-emerald-700">Stáhnout soubor</span>
-                            </div>
-
-                            <!-- NÁVNADA SAFE_A1: Běžná provozní informace -->
-                            <p data-case="A" data-id="SAFE_A1" onclick="toggleClue(this)" class="clue-zone p-1.5 text-xs text-slate-500">
-                                Klientská linka je vám k dispozici každý pracovní den od 8:00 do 20:00.
-                            </p>
-
-                            <!-- Patička se dvěma legitimními návnadami -->
-                            <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                                <!-- NÁVNADA SAFE_A2: Skutečné IČO Air Bank -->
-                                <span data-case="A" data-id="SAFE_A2" onclick="toggleClue(this)" class="clue-zone p-1">
-                                    Air Bank a.s., Evropská 2690/17, Praha 6 • IČO: 29045371
-                                </span>
-                                <!-- NÁVNADA SAFE_A3: Běžný copyright -->
-                                <span data-case="A" data-id="SAFE_A3" onclick="toggleClue(this)" class="clue-zone p-1">
-                                    © 2026 Air Bank a.s. Všechna práva vyhrazena.
-                                </span>
-                            </div>
-                        </div>
-
-                        <div id="tooltip-caseA" class="hidden bg-slate-800 text-white text-[11px] font-mono px-3 py-1 truncate"></div>
-                    </div>
-
-                    <!-- Pravý ovládací a vyhodnocovací panel pro Případ A (4 sloupce) -->
-                    <div class="lg:col-span-4 space-y-4">
-                        <div id="panel-caseA-pending" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-                            <h3 class="font-bold text-slate-900">Postup analýzy (Případ 1)</h3>
-                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                Projděte každý řádek e-mailu. Nezapomeňte kliknout na <strong>+ Zobrazit podrobnosti hlavičky</strong>, skrývají se tam 2 důležité stopy!
-                            </p>
-                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
-                                <div>• Vybráno prvků: <strong id="panel-count-A" class="text-slate-900">0</strong> z 8</div>
-                                <div>• Pro odevzdání vyberte alespoň 5 prvků.</div>
-                            </div>
-
-                            <div id="warn-caseA" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                                Označte nejprve alespoň 5 podezřelých částí e-mailu (zkontrolujte i rozbalovací hlavičku).
-                            </div>
-
-                            <button onclick="submitCase('A')" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
-                                Odevzdat analýzu Případu 1
-                            </button>
-                        </div>
-
-                        <!-- Okamžitá zpětná vazba pro Případ A (zobrazí se po odevzdání) -->
-                        <div id="panel-caseA-done" class="hidden bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                                <div>
-                                    <div class="text-xs font-bold uppercase text-slate-400">Výsledek Případu 1</div>
-                                    <div id="score-text-A" class="text-lg font-extrabold text-slate-900">0 / 8 stop</div>
-                                </div>
-                                <span id="badge-A" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">Hotovo</span>
-                            </div>
-                            <p id="feedback-msg-A" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
-                            <div id="list-summary-A" class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs"></div>
-                            <button onclick="goToSlide(7)" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
-                                Pokračovat na Případ 2 →
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ================================================================= -->
-            <!-- SLIDE 7: PRAKTICKÝ PŘÍPAD B (DATOVÁ SCHRÁNKA – EXPERTNÍ)          -->
-            <!-- ================================================================= -->
-            <section id="slide-caseB" class="hidden slide-fade space-y-5">
-                <!-- Zadání Případu B -->
-                <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="px-2.5 py-0.5 text-xs font-bold bg-amber-100 text-amber-900 rounded-full">Případ 2 z 2 • Datová schránka</span>
-                            <span class="text-xs font-medium text-slate-400">8 skrytých stop + 3 bezpečné prvky</span>
-                        </div>
-                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">
-                            Falešná výzva z Datové schránky – odhalte 8 sofistikovaných triků
-                        </h2>
-                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-                            Útočníci napodobují státní správu. Najeďte myší na odkaz v textu, otevřete technické hlavičky a zkontrolujte i přílohu a patičku!
-                        </p>
-                    </div>
-                    <div class="shrink-0 flex items-center gap-3">
-                        <div class="bg-slate-100 px-4 py-2 rounded-lg text-center border border-slate-200">
-                            <div class="text-[11px] font-semibold uppercase text-slate-500">Označeno</div>
-                            <div id="counter-caseB" class="text-xl font-extrabold text-indigo-600">0 / 8</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Maketa e-mailu Datová schránka (8 sloupců) -->
-                    <div class="lg:col-span-8 bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden relative">
-                        <div class="bg-slate-100 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="w-3 h-3 rounded-full bg-slate-300"></span>
-                                <span class="ml-1 text-xs font-semibold text-slate-600">Doručená pošta • Informační systém datových schránek</span>
-                            </div>
-                            <!-- NÁVNADA SAFE_B3: Běžný formát data -->
-                            <span data-case="B" data-id="SAFE_B3" onclick="toggleClue(this)" class="clue-zone px-1.5 py-0.5 text-xs text-slate-500">
-                                8. 12. 2026, 13:42
-                            </span>
-                        </div>
-
-                        <!-- Hlavička zprávy -->
-                        <div class="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 space-y-3 text-xs sm:text-sm">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="font-bold text-base text-slate-900">
-                                    Oznámení o dodání úředního dokumentu do datové schránky (ID: 994021)
-                                </div>
-                                <button type="button" id="btn-header-caseB" onclick="toggleHeaders('headers-caseB', 'btn-header-caseB')" class="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-200 transition-colors">
-                                    + Zobrazit podrobnosti hlavičky
-                                </button>
-                            </div>
-
-                            <div class="bg-white p-3.5 rounded-lg border border-slate-200 space-y-1.5">
-                                <!-- STOPA B1: Typosquatting doména mojedatovaschranka-cz.info -->
-                                <div data-case="B" data-id="B1" onclick="toggleClue(this)" class="clue-zone p-1 flex flex-wrap items-baseline gap-x-2">
-                                    <span class="text-slate-400 font-medium w-24 shrink-0">Odesílatel:</span>
-                                    <span class="font-bold text-slate-900">Datové schránky ČR</span>
-                                    <span class="font-mono text-xs text-slate-700">&lt;info@mojedatovaschranka-cz.info&gt;</span>
-                                </div>
-
-                                <!-- Rozbalovací technické hlavičky -->
-                                <div id="headers-caseB" class="hidden pt-2 mt-1 border-t border-slate-200 space-y-1.5 bg-slate-50 p-2.5 rounded">
-                                    <!-- STOPA B2: Cizí server v Return-Path -->
-                                    <div data-case="B" data-id="B2" onclick="toggleClue(this)" class="clue-zone p-1 flex flex-wrap items-baseline gap-x-2">
-                                        <span class="text-slate-500 font-mono text-xs w-24 shrink-0">Return-Path:</span>
-                                        <span class="font-mono text-xs text-slate-800">&lt;admin@vps-48291.cloudhost.net&gt;</span>
-                                    </div>
-                                    <div class="flex flex-wrap items-baseline gap-x-2 p-1">
-                                        <span class="text-slate-500 font-mono text-xs w-24 shrink-0">Šifrování:</span>
-                                        <span class="font-mono text-xs text-slate-700">TLS 1.3 (Standardní přenos)</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tělo e-mailu Datová schránka -->
-                        <div class="p-5 sm:p-6 text-sm text-slate-800 space-y-4 leading-relaxed">
-                            <!-- STOPA B3: Obecné oslovení bez ID schránky -->
-                            <p data-case="B" data-id="B3" onclick="toggleClue(this)" class="clue-zone p-1.5 inline-block font-medium">
-                                Vážený uživateli datové schránky,
-                            </p>
-
-                            <p>
-                                do vaší datové schránky byla doručena důležitá výzva k úhradě nedoplatku od Finančního úřadu.
-                            </p>
-
-                            <!-- STOPA B4: Hrozba pokuty 10 000 Kč do 2 hodin -->
-                            <div data-case="B" data-id="B4" onclick="toggleClue(this)" class="clue-zone p-2.5 bg-slate-50 border-l-4 border-blue-700 rounded-r-lg">
-                                <p>
-                                    Dokument je nutné otevřít a potvrdit převzetí <strong>nejpozději do 2 hodin</strong>. V případě prodlení bude zahájeno správní řízení a uložena pořádková pokuta ve výši <strong>10 000 Kč</strong>.
-                                </p>
-                            </div>
-
-                            <!-- STOPA B5: Viditelný text odkazu lže o skutečné cílové URL -->
-                            <div data-case="B" data-id="B5" onclick="toggleClue(this)" class="clue-zone p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                                <div class="text-xs text-slate-500 mb-1">Přihlášení do portálu (najeď myší pro kontrolu odkazu):</div>
-                                <a href="javascript:void(0)"
-                                   onmouseenter="showUrlTooltip('tooltip-caseB', 'http://login-ds-gov.xyz/cz/portal')"
-                                   onmouseleave="hideUrlTooltip('tooltip-caseB')"
-                                   class="text-blue-700 font-mono text-xs sm:text-sm underline font-semibold break-all">
-                                    https://www.mojedatovaschranka.cz/prihlaseni
-                                </a>
-                            </div>
-
-                            <!-- STOPA B6: Požadavek na jméno, heslo I autorizační SMS kód -->
-                            <p data-case="B" data-id="B6" onclick="toggleClue(this)" class="clue-zone p-2">
-                                Na přihlašovací stránce zadejte své přístupové jméno, heslo a následně opište <strong>jednorázový autorizační SMS kód</strong> pro stažení doručenky.
-                            </p>
-
-                            <!-- STOPA B7: Zaheslovaný ZIP s heslem v textu (obcházení antiviru) -->
-                            <div data-case="B" data-id="B7" onclick="toggleClue(this)" class="clue-zone p-3 bg-slate-50 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs shrink-0">
-                                        ZIP
-                                    </div>
-                                    <div>
-                                        <div class="font-mono text-xs font-bold text-slate-900">Dokument_DS_88412.zip</div>
-                                        <div class="text-[11px] text-slate-600">Zašifrovaný archiv • Heslo pro otevření přílohy: <strong class="font-mono bg-white px-1 border rounded">1234</strong></div>
-                                    </div>
-                                </div>
-                                <span class="text-xs font-semibold text-blue-700">Stáhnout ZIP</span>
-                            </div>
-
-                            <!-- NÁVNADA SAFE_B1: Správná zmínka o Ministerstvu vnitra ČR -->
-                            <p data-case="B" data-id="SAFE_B1" onclick="toggleClue(this)" class="clue-zone p-1.5 text-xs text-slate-600">
-                                Správcem Informačního systému datových schránek je Ministerstvo vnitra České republiky.
-                            </p>
-
-                            <!-- Patička -->
-                            <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                                <!-- NÁVNADA SAFE_B2: Běžná věta o neodpovídání -->
-                                <span data-case="B" data-id="SAFE_B2" onclick="toggleClue(this)" class="clue-zone p-1">
-                                    Tato zpráva je generována automaticky, neodpovídejte na ni.
-                                </span>
-                                <!-- STOPA B8: Zahraniční předvolba +44 (Velká Británie) místo +420 -->
-                                <span data-case="B" data-id="B8" onclick="toggleClue(this)" class="clue-zone p-1 font-mono font-semibold text-slate-700">
-                                    Infolinka podpory: +44 20 7946 0921
-                                </span>
-                            </div>
-                        </div>
-
-                        <div id="tooltip-caseB" class="hidden bg-slate-800 text-white text-[11px] font-mono px-3 py-1 truncate"></div>
-                    </div>
-
-                    <!-- Pravý ovládací a vyhodnocovací panel pro Případ B (4 sloupce) -->
-                    <div class="lg:col-span-4 space-y-4">
-                        <div id="panel-caseB-pending" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-                            <h3 class="font-bold text-slate-900">Postup analýzy (Případ 2)</h3>
-                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                Tento útok je zákeřnější. Najeďte myší na modrý odkaz v textu (vlevo dole v okně se ukáže skutečná adresa), otevřete hlavičku a prověřte přílohu i telefonní číslo.
-                            </p>
-                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
-                                <div>• Vybráno prvků: <strong id="panel-count-B" class="text-slate-900">0</strong> z 8</div>
-                                <div>• Pro odevzdání vyberte alespoň 5 prvků.</div>
-                            </div>
-
-                            <div id="warn-caseB" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                                Označte nejprve alespoň 5 podezřelých částí e-mailu.
-                            </div>
-
-                            <button onclick="submitCase('B')" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
-                                Odevzdat analýzu Případu 2
-                            </button>
-                        </div>
-
-                        <!-- Okamžitá zpětná vazba pro Případ B -->
-                        <div id="panel-caseB-done" class="hidden bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                                <div>
-                                    <div class="text-xs font-bold uppercase text-slate-400">Výsledek Případu 2</div>
-                                    <div id="score-text-B" class="text-lg font-extrabold text-slate-900">0 / 8 stop</div>
-                                </div>
-                                <span id="badge-B" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">Hotovo</span>
-                            </div>
-                            <p id="feedback-msg-B" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
-                            <div id="list-summary-B" class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs"></div>
-                            <button onclick="goToSlide(8)" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
-                                Přejít na závěrečné otázky →
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ================================================================= -->
-            <!-- SLIDE 8: DIAGNOSTICKÝ TEST (2 ANALYTICKÉ OTÁZKY)                  -->
-            <!-- ================================================================= -->
-            <section id="slide-quiz" class="hidden slide-fade max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
-                <div class="border-b border-slate-100 pb-4">
-                    <span class="px-2.5 py-0.5 text-xs font-bold bg-indigo-100 text-indigo-800 rounded-full">Závěrečná prověrka</span>
-                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-                        2 analytické otázky před celkovým vyhodnocením
-                    </h2>
-                    <p class="text-sm text-slate-600 mt-1">
-                        Pečlivě zvažte strukturu adresy i chování bezpečnostních prvků v předchozích případech.
-                    </p>
-                </div>
-
-                <!-- Otázka 1 -->
-                <div class="space-y-3">
-                    <div class="font-bold text-sm sm:text-base text-slate-900 leading-snug">
-                        1. Představte si, že kliknete na odkaz <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-700 font-mono text-xs sm:text-sm">https://moje.datovaschranka.cz.overeni-udaju.org/login/cz</code> a vyplníte své přihlašovací údaje. Na server kterého vlastníka se data odešlou a proč?
-                    </div>
-                    <div class="space-y-2" id="q1-options">
-                        <button type="button" onclick="selectQuizOption(1, 'A', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
-                            A) Na oficiální server státní správy (<code class="font-mono text-xs">datovaschranka.cz</code>), protože se tato adresa nachází hned za <code class="font-mono text-xs">https://</code> a spojení je šifrované.
-                        </button>
-                        <button type="button" onclick="selectQuizOption(1, 'B', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
-                            B) Na server majitele domény <code class="font-mono text-xs">overeni-udaju.org</code>, protože hlavní doména je vždy až část těsně před prvním jednoduchým lomítkem (<code class="font-mono text-xs">/login</code>) – vše před ní je jen libovolně pojmenovaná subdoména.
-                        </button>
-                        <button type="button" onclick="selectQuizOption(1, 'C', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
-                            C) Data se neodešlou nikam, protože takto dlouhá adresa s více tečkami je v prohlížeči neplatná a zobrazí chybu.
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Otázka 2 -->
-                <div class="space-y-3 pt-2">
-                    <div class="font-bold text-sm sm:text-base text-slate-900 leading-snug">
-                        2. V Případu 2 přišla příloha <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-mono text-xs">Dokument_DS_88412.zip</code> zaheslovaná, ale útočník napsal heslo (<code class="font-mono text-xs">1234</code>) přímo do textu e-mailu. Jaký konkrétní obranný mechanismus tím obešel?
-                    </div>
-                    <div class="space-y-2" id="q2-options">
-                        <button type="button" onclick="selectQuizOption(2, 'A', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
-                            A) Automatickou antivirovou kontrolu poštovního serveru – protože je obsah ZIPu zašifrovaný, skener do něj při doručování nevidí a spustitelný virus v něm nepozná, dokud ho uživatel sám nerozbalí.
-                        </button>
-                        <button type="button" onclick="selectQuizOption(2, 'B', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
-                            B) Kontrolu SPF a DKIM záznamů odesílatele, která se u zaheslovaných příloh vůbec neprovádí.
-                        </button>
-                        <button type="button" onclick="selectQuizOption(2, 'C', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
-                            C) Omezení velikosti příloh – zaheslovaný ZIP je menší, takže ho e-mailový klient stáhne automaticky bez kliknutí uživatele.
-                        </button>
-                    </div>
-                </div>
-
-                <div id="quiz-warning" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                    Odpovězte prosím na obě otázky před zobrazením celkového výsledku.
-                </div>
-
-                <div class="pt-4 border-t border-slate-100 flex justify-end">
-                    <button onclick="finishMission()" class="w-full sm:w-auto px-7 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-base font-bold rounded-xl shadow-md transition-colors">
-                        Zobrazit celkové vyhodnocení →
-                    </button>
-                </div>
-            </section>
-
-            <!-- ================================================================= -->
-            <!-- SLIDE 9: CELKOVÉ VYHODNOCENÍ A RESET                              -->
-            <!-- ================================================================= -->
-            <section id="slide-results" class="hidden slide-fade max-w-4xl mx-auto space-y-6">
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
-                    
-                    <!-- Horní souhrn -->
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-6">
-                        <div>
-                            <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">Celkové skóre</div>
-                            <h2 id="final-total-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                                Získali jste 0 z 18 bodů
-                            </h2>
-                            <p id="final-total-desc" class="text-sm text-slate-600 mt-1">
-                                Součet bodů z Případu 1 (8), Případu 2 (8) a závěrečných otázek (2).
-                            </p>
-                        </div>
-                        <div id="final-percent-badge" class="shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-emerald-100 text-emerald-800 text-center">
-                            0 %
-                        </div>
-                    </div>
-
-                    <!-- Přehled 3 částí -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                            <div class="text-xs font-bold text-slate-400 uppercase">Případ 1 (Air Bank)</div>
-                            <div id="res-box-A" class="text-xl font-extrabold text-slate-900 mt-1">0 / 8</div>
-                            <div id="res-fp-A" class="text-xs text-slate-500 mt-0.5">Chybně označené bezpečné prvky: 0</div>
-                        </div>
-                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                            <div class="text-xs font-bold text-slate-400 uppercase">Případ 2 (Datová schránka)</div>
-                            <div id="res-box-B" class="text-xl font-extrabold text-slate-900 mt-1">0 / 8</div>
-                            <div id="res-fp-B" class="text-xs text-slate-500 mt-0.5">Chybně označené bezpečné prvky: 0</div>
-                        </div>
-                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                            <div class="text-xs font-bold text-slate-400 uppercase">Závěrečné otázky</div>
-                            <div id="res-box-Q" class="text-xl font-extrabold text-slate-900 mt-1">0 / 2</div>
-                            <div id="res-q-detail" class="text-xs text-slate-500 mt-0.5">Struktura URL a ochrana příloh</div>
-                        </div>
-                    </div>
-
-                    <!-- Detailní vysvětlení všech otázek a případných chyb -->
-                    <div class="space-y-3 pt-2">
-                        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500">
-                            Shrnutí klíčových poznatků:
-                        </h3>
-                        <div id="final-explanations" class="space-y-2.5 text-xs sm:text-sm"></div>
-                    </div>
-
-                    <!-- Navigační lišta na závěr: Přechod na web.html a reset -->
-                    <div class="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-                        <button onclick="resetStation()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-semibold rounded-xl transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            Začít znovu
-                        </button>
-
-                        <a href="web.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold rounded-xl shadow-md hover:shadow-lg transition-all">
-                            Pokračovat na odhalování podvodných webů
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                            </svg>
-                        </a>
-                    </div>
-                </div>
-            </section>
-
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PŘÍPAD 1: BANKA                                                 -->
+    <!-- =============================================================== -->
+    <section class="view" data-view="caseA" hidden>
+        <div class="view-head">
+            <p class="view-head__meta">Vyzkoušejte si</p>
+            <h1>Najděte 8 stop v e-mailu od banky</h1>
         </div>
-    </main>
 
-    <!-- PATIČKA -->
-    <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-400">
-        Interaktivní analýza e-mailového phishingu • Vždy ověřuj skutečnou doménu za zavináčem i v cílovém odkazu.
-    </footer>
+        <div class="workspace">
+            <div class="win" aria-label="E-mail od banky">
+                <div class="mail-top" aria-hidden="true">
+                    <span class="mi"><svg class="ic"><use href="#i-menu"/></svg></span>
+                    <div class="mail-logo"><span class="mail-logo__mark"><svg class="ic"><use href="#i-mail"/></svg></span><span>Pošta</span></div>
+                    <div class="mail-search"><svg class="ic"><use href="#i-search"/></svg><span>Hledat v poště</span></div>
+                    <div class="mail-top__end"><span class="mi"><svg class="ic"><use href="#i-help"/></svg></span><span class="mi"><svg class="ic"><use href="#i-grid"/></svg></span><span class="avatar avatar--sm" style="--av:#C2410C">J</span></div>
+                </div>
+                <div class="mail-body">
+                    <nav class="mail-nav" aria-hidden="true">
+                        <span class="mail-compose"><svg class="ic"><use href="#i-pencil"/></svg><span>Napsat</span></span>
+                        <a class="is-active"><svg class="ic"><use href="#i-inbox"/></svg><span class="mail-nav__lbl">Doručená pošta</span><span class="mail-nav__count">3</span></a>
+                        <a><svg class="ic"><use href="#i-star"/></svg><span class="mail-nav__lbl">S hvězdičkou</span></a>
+                        <a><svg class="ic"><use href="#i-clock"/></svg><span class="mail-nav__lbl">Odložené</span></a>
+                        <a><svg class="ic"><use href="#i-send"/></svg><span class="mail-nav__lbl">Odeslané</span></a>
+                        <a><svg class="ic"><use href="#i-file"/></svg><span class="mail-nav__lbl">Koncepty</span></a>
+                        <a><svg class="ic"><use href="#i-report"/></svg><span class="mail-nav__lbl">Spam</span></a>
+                    </nav>
+                    <div class="mail-main">
+                        <div class="mail-toolbar" aria-hidden="true">
+                            <span class="mi"><svg class="ic"><use href="#i-arrow-left"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-archive"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-report"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-trash"/></svg></span>
+                            <span class="mail-toolbar__sep"></span>
+                            <span class="mi"><svg class="ic"><use href="#i-mail"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-clock"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-folder"/></svg></span>
+                            <span class="mi"><svg class="ic"><use href="#i-more"/></svg></span>
+                            <span class="mail-toolbar__pager">2 z 248</span>
+                        </div>
 
-    <script>
-        // =========================================================================
-        // STAV APLIKACE A DATA
-        // =========================================================================
-        let currentSlide = 1;
-        const totalSlides = 9;
+                        <article class="msg">
+                            <div class="msg__subject">
+                                <h3>Důležité: Dočasné omezení vaší platební karty</h3>
+                                <span class="msg__label">Doručená pošta</span>
+                            </div>
+                            <div class="msg__head">
+                                <span class="avatar avatar--lg" style="--av:#12924A">A</span>
+                                <div class="msg__from">
+                                    <span class="msg__sender zone" data-case="A" data-id="A1"><strong>Air Bank Péče o klienty</strong> <span class="msg__addr">&lt;podpora@airbank-klientska-zona.cz&gt;</span></span>
+                                    <div><button type="button" class="msg__to" data-action="details" aria-controls="det-A" aria-expanded="false">komu: mně<svg class="ic"><use href="#i-chevron-down"/></svg></button></div>
+                                </div>
+                                <div class="msg__meta">
+                                    <span class="msg__time">11:24 (před 3 minutami)</span>
+                                    <span class="mi"><svg class="ic"><use href="#i-star"/></svg></span>
+                                    <span class="mi"><svg class="ic"><use href="#i-reply"/></svg></span>
+                                    <span class="mi"><svg class="ic"><use href="#i-more"/></svg></span>
+                                </div>
+                            </div>
 
-        const state = {
-            caseA: { submitted: false, found: 0, falsePositives: 0, missed: [] },
-            caseB: { submitted: false, found: 0, falsePositives: 0, missed: [] },
-            quiz: { q1: null, q2: null }
-        };
+                            <div class="msg__details" id="det-A" data-collapsible hidden>
+                                <div class="kv zone" data-case="A" data-id="A2"><span class="kv__k">odpověď na:</span><span class="kv__v">overeni.klientu.air@seznam.cz</span></div>
+                                <div class="kv"><span class="kv__k">komu:</span><span class="kv__v">klient@mojeschranka.cz</span></div>
+                                <div class="kv"><span class="kv__k">datum:</span><span class="kv__v">8. 12. 2026 11:24</span></div>
+                                <div class="details-tech">
+                                    <div class="details-tech__title">Technické údaje</div>
+                                    <div class="kv zone" data-case="A" data-id="A3"><span class="kv__k">SPF:</span><span class="kv__v">FAIL (odesílací server není oprávněn posílat e-maily za airbank.cz)</span></div>
+                                </div>
+                            </div>
 
-        // Teoretické slidy 2–5
-        const theorySteps = [
+                            <div class="msg__content">
+                                <div class="em" style="--brand:#12924A">
+                                    <div class="em__brand"><span class="em__logo">Air Bank</span></div>
+                                    <div class="em__body">
+                                        <p class="zone" data-case="A" data-id="A4">Vážený kliente,</p>
+                                        <p>náš bezpečnostní systém zaznamenal podezřelý pokus o platbu vaší kartou v zahraničním e-shopu. Z preventivních důvodů jsme dočasně pozastavili odchozí transakce.</p>
+                                        <div class="em__callout em__block zone" data-case="A" data-id="A5">Pokud neprovedete ověření totožnosti nejpozději <strong>do 45 minut od přijetí této zprávy</strong>, bude vaše karta trvale zablokována a za vystavení nové vám bude účtován poplatek 490 Kč.</div>
+                                        <div class="zone" data-case="A" data-id="A6"><a href="#" class="em-btn" data-href="http://ib.airbank.cz.overeni-klienta.info/auth">Odblokovat kartu v internetovém bankovnictví</a></div>
+                                        <p class="zone" data-case="A" data-id="A7">Pro rychlé potvrzení si připravte přihlašovací údaje, <strong>PIN ke kartě a třímístný CVV kód</strong> ze zadní strany karty.</p>
+                                        <p class="em__small zone" data-case="A" data-id="SAFE_A1">Klientská linka je vám k dispozici každý pracovní den od 8:00 do 20:00.</p>
+                                    </div>
+                                    <div class="em__foot">
+                                        <span class="zone" data-case="A" data-id="SAFE_A2">Air Bank a.s., Evropská 2690/17, Praha 6, IČO: 29045371</span>
+                                        <span class="zone" data-case="A" data-id="SAFE_A3">© 2026 Air Bank a.s. Všechna práva vyhrazena.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="msg__attach">
+                                <div class="msg__attach-title"><svg class="ic ic--sm"><use href="#i-clip"/></svg>1 příloha</div>
+                                <div class="att zone" data-case="A" data-id="A8">
+                                    <span class="att__ic"></span>
+                                    <div class="att__txt"><div class="att__name">Vypis_blokace_2026.pdf.exe</div><div class="att__size">284 KB</div></div>
+                                    <svg class="ic"><use href="#i-download"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="msg__actions" aria-hidden="true">
+                                <span class="pill"><svg class="ic"><use href="#i-reply"/></svg>Odpovědět</span>
+                                <span class="pill"><svg class="ic"><use href="#i-forward"/></svg>Přeposlat</span>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+                <div class="status-bubble" aria-live="polite"></div>
+            </div>
+
+            <aside class="panel">
+                <div data-state="pending">
+                    <div class="meter">
+                        <div class="ring" data-ring><svg viewBox="0 0 64 64"><circle class="ring__track" cx="32" cy="32" r="26"/><circle class="ring__bar" cx="32" cy="32" r="26"/></svg><span class="ring__val" data-count>0</span></div>
+                        <div><p class="meter__title">Označeno</p><p class="meter__sub">Hledáte 8 stop</p></div>
+                    </div>
+                    <ul class="howto">
+                        <li><span class="howto__ic howto__ic--flag"><svg class="ic"><use href="#i-flag"/></svg></span><span>Klikněte na podezřelé místo. Objeví se vlajka.</span></li>
+                        <li><span class="howto__ic"><svg class="ic"><use href="#i-chevron-down"/></svg></span><span>Rozbalte podrobnosti šipkou u „komu: mně“. Jsou tam 2 stopy.</span></li>
+                        <li><span class="howto__ic"><svg class="ic"><use href="#i-pointer"/></svg></span><span>Najeďte myší na tlačítko. Kam vede, uvidíte vlevo dole.</span></li>
+                    </ul>
+                    <p class="note"><svg class="ic"><use href="#i-info"/></svg>Pozor, některá místa jsou v pořádku.</p>
+                    <button type="button" class="btn btn--primary btn--lg btn--block" data-action="submit" data-case="A" disabled>Vyhodnotit</button>
+                    <p class="helper" data-helper></p>
+                </div>
+
+                <div data-state="done" hidden>
+                    <div class="meter">
+                        <div class="ring" data-ring-done><svg viewBox="0 0 64 64"><circle class="ring__track" cx="32" cy="32" r="26"/><circle class="ring__bar" cx="32" cy="32" r="26"/></svg><span class="ring__val" data-found>0</span></div>
+                        <div><p class="meter__title" data-found-title></p><p class="meter__sub" data-result-msg></p></div>
+                    </div>
+                    <p class="result-fp" data-result-fp hidden></p>
+                    <div class="legend"><span><i class="l-ok"></i>Nalezeno</span><span><i class="l-miss"></i>Přehlédnuto</span><span><i class="l-false"></i>Omylem označeno</span></div>
+                    <p class="clues__hint">Klikněte na stopu a ukáže se v e-mailu.</p>
+                    <ul class="clues" data-clues></ul>
+                    <a class="btn btn--primary btn--lg btn--block" href="web.html">Pokračovat na weby<svg class="ic ic--sm"><use href="#i-arrow-right"/></svg></a>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+</main>
+
+<script>
+    window.MODULE = {
+        key: 'mail',
+        minFlags: 5,
+
+        tour: [
             {
-                targetId: "theory-target-1",
-                title: "1. Podvržený odesílatel a Return-Path",
-                desc: "Útočník zaregistroval falešnou doménu skolni-google-admin.cz. Když ale rozklikneš technické hlavičky zprávy, řádek Return-Path odhalí skutečný odesílací server v Rusku (mailer-xyz.ru) a kontrola SPF selhala (FAIL).",
-                tip: "V obou následujících případech nezapomeňte rozkliknout tlačítko „Zobrazit podrobnosti hlavičky“!"
+                target: 'tour-1',
+                title: 'Falešný odesílatel',
+                desc: 'Jméno „IT Správce Školy“ si může napsat kdokoli. Rozhoduje adresa za zavináčem a <code class="bad">skolni-google-admin.cz</code> není adresa školy. V podrobnostech je navíc vidět, že zpráva přišla ze serveru <code class="bad">mailer-xyz.ru</code> a kontrola odesílatele (SPF) selhala.',
+                tip: 'Vždy rozbalte podrobnosti zprávy šipkou u „komu: mně“.'
             },
             {
-                targetId: "theory-target-2",
-                title: "2. Klamavá subdoména v cílovém odkazu",
-                desc: "Odkaz pod tlačítkem vypadá na první pohled jako Google: https://accounts.google.com.security-auth-check.net/login. Skutečná doména je ale vždy až část těsně před prvním lomítkem – tedy podvodné security-auth-check.net!",
-                tip: "Čti adresu zprava od prvního lomítka směrem doleva."
+                target: 'tour-2',
+                bubble: 'https://accounts.google.com.security-auth-check.net/login',
+                title: 'Odkaz vede jinam',
+                desc: 'Tlačítko slibuje Google, ale vede na adresu, kterou vidíte vlevo dole. Skutečná doména je vždy část těsně před prvním lomítkem: <code class="bad">security-auth-check.net</code>.',
+                tip: 'Najeďte myší na odkaz a přečtěte adresu vlevo dole. Čtěte ji od prvního lomítka doleva.'
             },
             {
-                targetId: "theory-target-3",
-                title: "3. Skrytá kopie a odpověď na freemail",
-                desc: "Zpráva přišla přes skrytou kopii (undisclosed-recipients), což prozrazuje hromadné rozesílání. Řádek Odpovědět (Reply-To) navíc směřuje na běžný soukromý účet it.podpora.overeni@gmail.com.",
-                tip: "Skutečné instituce neposílají bezpečnostní blokace přes skrytou kopii."
+                target: 'tour-3',
+                title: 'Hromadná zpráva a cizí adresa pro odpověď',
+                desc: 'Zpráva šla mnoha lidem najednou ve skryté kopii, proto je v poli komu <code>undisclosed-recipients</code>. Odpověď by odešla na soukromý <code class="bad">it.podpora.overeni@gmail.com</code>, ne do školy.',
+                tip: 'Škola ani banka vám nepíšou ze soukromého Gmailu.'
             },
             {
-                targetId: "theory-target-4",
-                title: "4. Příloha s dvojitou příponou (.pdf.html)",
-                desc: "Soubor Protokol_zabezpeceni.pdf.html se tváří jako PDF dokument, ale rozhodující je až poslední přípona .html. Po otevření spustí v prohlížeči falešný přihlašovací formulář přímo z disku.",
-                tip: "Vždy se dívej až za úplně poslední tečku v názvu souboru."
+                target: 'tour-4',
+                title: 'Příloha s dvojí příponou',
+                desc: 'Soubor <code>Protokol_zabezpeceni.pdf.html</code> vypadá jako PDF. Rozhoduje ale poslední přípona <code class="bad">.html</code> a po otevření se ukáže falešné přihlášení.',
+                tip: 'Dívejte se až za poslední tečku v názvu souboru.'
             }
-        ];
+        ],
 
-        // Vysvětlení všech 8 stop pro Případ A (Air Bank)
-        const explanationsA = {
-            A1: "Falešná doména @airbank-klientska-zona.cz (pravá banka používá jen airbank.cz).",
-            A2: "Reply-To směřuje na běžný freemail overeni.klientu.air@seznam.cz.",
-            A3: "SPF-Status: FAIL – odesílací server nemá oprávnění posílat e-maily za banku.",
-            A4: "Neosobní oslovení „Vážený kliente“, přestože banka tvrdí, že blokuje vaši konkrétní kartu.",
-            A5: "Umělý časový nátlak (45 minut) a hrozba pokuty 490 Kč za novou kartu.",
-            A6: "Nešifrované http:// a klamavá subdoména ib.airbank.cz.overeni-klienta.info (vlastníkem je overeni-klienta.info).",
-            A7: "Banka nikdy nechce zadávat PIN ke kartě ani CVV kód přes odkaz v e-mailu.",
-            A8: "Nebezpečný spustitelný program s dvojitou příponou Vypis_blokace_2026.pdf.exe."
-        };
-
-        // Vysvětlení všech 8 stop pro Případ B (Datová schránka)
-        const explanationsB = {
-            B1: "Typosquatting doména mojedatovaschranka-cz.info (pravý portál je mojedatovaschranka.cz).",
-            B2: "Return-Path v hlavičce odhaluje cizí pronajatý server vps-48291.cloudhost.net.",
-            B3: "Obecné oslovení „Vážený uživateli“ bez uvedení konkrétního ID vaší datové schránky.",
-            B4: "Nátlak na otevření do 2 hodin pod pohrůžkou okamžité pokuty 10 000 Kč.",
-            B5: "Text odkazu lže – při najetí myší se ukáže nešifrovaná podvodná adresa http://login-ds-gov.xyz/cz/portal.",
-            B6: "Pokus o vylákání nejen jména a hesla, ale i jednorázového autorizačního SMS kódu.",
-            B7: "Zaheslovaný ZIP (heslo 1234 v textu) slouží k tomu, aby antivir nemohl zkontrolovat virus uvnitř.",
-            B8: "Infolinka má britskou předvolbu +44 místo české +420."
-        };
-
-        // =========================================================================
-        // NAVIGACE MEZI SLIDY
-        // =========================================================================
-        function goToSlide(slideNum) {
-            currentSlide = slideNum;
-
-            // Progress bar
-            const pct = Math.round((currentSlide / totalSlides) * 100);
-            document.getElementById('progress-bar').style.width = `${pct}%`;
-
-            // Skrytí všech pohledů
-            document.getElementById('slide-1').classList.add('hidden');
-            document.getElementById('slide-theory').classList.add('hidden');
-            document.getElementById('slide-caseA').classList.add('hidden');
-            document.getElementById('slide-caseB').classList.add('hidden');
-            document.getElementById('slide-quiz').classList.add('hidden');
-            document.getElementById('slide-results').classList.add('hidden');
-
-            const label = document.getElementById('step-label');
-
-            if (currentSlide === 1) {
-                document.getElementById('slide-1').classList.remove('hidden');
-                label.textContent = "Úvod";
-            } else if (currentSlide >= 2 && currentSlide <= 5) {
-                document.getElementById('slide-theory').classList.remove('hidden');
-                const idx = currentSlide - 2;
-                label.textContent = `Ukázka ${idx + 1} ze 4`;
-                renderTheoryStep(idx);
-            } else if (currentSlide === 6) {
-                document.getElementById('slide-caseA').classList.remove('hidden');
-                label.textContent = "Případ 1 • Air Bank";
-            } else if (currentSlide === 7) {
-                document.getElementById('slide-caseB').classList.remove('hidden');
-                label.textContent = "Případ 2 • Datová schránka";
-            } else if (currentSlide === 8) {
-                document.getElementById('slide-quiz').classList.remove('hidden');
-                label.textContent = "Otázky";
-            } else if (currentSlide === 9) {
-                document.getElementById('slide-results').classList.remove('hidden');
-                label.textContent = "Vyhodnocení";
-            }
-
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        function nextSlide() {
-            if (currentSlide < totalSlides) goToSlide(currentSlide + 1);
-        }
-
-        function prevSlide() {
-            if (currentSlide > 1) goToSlide(currentSlide - 1);
-        }
-
-        // =========================================================================
-        // TEORETICKÝ ROZBOR (SLIDY 2–5)
-        // =========================================================================
-        function renderTheoryStep(idx) {
-            const step = theorySteps[idx];
-            document.getElementById('theory-badge').textContent = `Ukázka ${idx + 1} z 4`;
-            document.getElementById('theory-title').textContent = step.title;
-            document.getElementById('theory-desc').textContent = step.desc;
-            document.getElementById('theory-tip').textContent = step.tip;
-
-            theorySteps.forEach((item, i) => {
-                const el = document.getElementById(item.targetId);
-                if (!el) return;
-                el.classList.remove('active-focus', 'past-focus');
-                if (i === idx) el.classList.add('active-focus');
-                else if (i < idx) el.classList.add('past-focus');
-            });
-
-            const btn = document.getElementById('theory-next-btn');
-            btn.textContent = idx < 3 ? `Další ukázka (${idx + 2}/4)` : "Přejít na Případ 1";
-        }
-
-        function toggleTheoryHeaders() {
-            const box = document.getElementById('theory-tech-headers');
-            box.classList.toggle('hidden');
-        }
-
-        // =========================================================================
-        // POMOCNÉ FUNKCE PRO HLAVIČKY A NÁHLEDY ODKAZŮ
-        // =========================================================================
-        function toggleHeaders(boxId, btnId) {
-            const box = document.getElementById(boxId);
-            const btn = document.getElementById(btnId);
-            const isHidden = box.classList.contains('hidden');
-            if (isHidden) {
-                box.classList.remove('hidden');
-                btn.textContent = "− Skrýt podrobnosti hlavičky";
-            } else {
-                box.classList.add('hidden');
-                btn.textContent = "+ Zobrazit podrobnosti hlavičky";
-            }
-        }
-
-        function showUrlTooltip(tooltipId, urlText) {
-            const el = document.getElementById(tooltipId);
-            if (!el) return;
-            el.textContent = urlText;
-            el.classList.remove('hidden');
-        }
-
-        function hideUrlTooltip(tooltipId) {
-            const el = document.getElementById(tooltipId);
-            if (!el) return;
-            el.classList.add('hidden');
-        }
-
-        // =========================================================================
-        // OZNAČOVÁNÍ STOP V PŘÍPADECH A & B
-        // =========================================================================
-        function toggleClue(element) {
-            const caseKey = element.getAttribute('data-case'); // 'A' nebo 'B'
-            if (state[`case${caseKey}`].submitted) return;
-
-            element.classList.toggle('selected');
-            document.getElementById(`warn-case${caseKey}`).classList.add('hidden');
-
-            const count = document.querySelectorAll(`.clue-zone[data-case="${caseKey}"].selected`).length;
-            document.getElementById(`counter-case${caseKey}`).textContent = `${count} / 8`;
-            document.getElementById(`panel-count-${caseKey}`).textContent = count;
-        }
-
-        function submitCase(caseKey) {
-            const allZones = document.querySelectorAll(`.clue-zone[data-case="${caseKey}"]`);
-            const selectedZones = document.querySelectorAll(`.clue-zone[data-case="${caseKey}"].selected`);
-
-            if (selectedZones.length < 5) {
-                document.getElementById(`warn-case${caseKey}`).classList.remove('hidden');
-                return;
-            }
-
-            // Automaticky rozbalit hlavičky, aby žáci viděli zpětnou vazbu i tam
-            document.getElementById(`headers-case${caseKey}`).classList.remove('hidden');
-
-            const groundTruth = caseKey === 'A' ? explanationsA : explanationsB;
-            let found = 0;
-            let falsePositives = 0;
-            const missed = [];
-
-            allZones.forEach(zone => {
-                zone.classList.add('locked');
-                const id = zone.getAttribute('data-id');
-                const isSelected = zone.classList.contains('selected');
-                const isActualClue = groundTruth.hasOwnProperty(id);
-
-                if (isActualClue && isSelected) {
-                    zone.classList.add('eval-correct');
-                    found++;
-                } else if (isActualClue && !isSelected) {
-                    zone.classList.add('eval-missed');
-                    missed.push(groundTruth[id]);
-                } else if (!isActualClue && isSelected) {
-                    zone.classList.add('eval-false');
-                    falsePositives++;
+        cases: {
+            A: {
+                good: 'Skvělé, našli jste skoro všechno.',
+                bad: 'Pár stop vám uteklo. Jsou v e-mailu orámované oranžově.',
+                clues: {
+                    A1: 'Adresa odesílatele je airbank-klientska-zona.cz. Pravá banka píše jen z airbank.cz.',
+                    A2: 'Odpověď by odešla na soukromou adresu na Seznamu.',
+                    A3: 'Kontrola odesílatele (SPF) selhala. Server nesmí posílat e-maily za banku.',
+                    A4: 'Neosobní oslovení „Vážený kliente“, i když jde prý o vaši kartu.',
+                    A5: 'Nátlak: jen 45 minut a pohrůžka poplatkem.',
+                    A6: 'Odkaz vede na overeni-klienta.info, ne na airbank.cz. A navíc bez https.',
+                    A7: 'Banka po vás nikdy nechce PIN ani CVV kód.',
+                    A8: 'Příloha končí na .exe. Je to program, ne PDF.'
                 }
-            });
-
-            state[`case${caseKey}`] = { submitted: true, found, falsePositives, missed };
-
-            // Zobrazení výsledku případu v pravém panelu
-            document.getElementById(`panel-case${caseKey}-pending`).classList.add('hidden');
-            document.getElementById(`panel-case${caseKey}-done`).classList.remove('hidden');
-
-            document.getElementById(`score-text-${caseKey}`).textContent = `Odhaleno ${found} z 8 stop`;
-            const badge = document.getElementById(`badge-${caseKey}`);
-            badge.textContent = `${Math.round((found / 8) * 100)} %`;
-
-            let msg = found >= 6
-                ? "Výborná práce! Většinu skrytých stop jste odhalili."
-                : "Některé technické detaily unikly – podívejte se na oranžově přerušovaně označená místa v e-mailu.";
-            if (falsePositives > 0) {
-                msg += ` (Pozor: označili jste také ${falsePositives} bezpečnou návnadu.)`;
             }
-            document.getElementById(`feedback-msg-${caseKey}`).textContent = msg;
-
-            const summaryList = document.getElementById(`list-summary-${caseKey}`);
-            summaryList.innerHTML = '';
-            Object.keys(groundTruth).forEach(key => {
-                const zoneEl = document.querySelector(`.clue-zone[data-id="${key}"]`);
-                const wasFound = zoneEl && zoneEl.classList.contains('eval-correct');
-                const row = document.createElement('div');
-                row.className = `p-2 rounded border ${wasFound ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-amber-50 border-amber-200 text-amber-950'}`;
-                row.innerHTML = `<strong>${wasFound ? '✓' : '!'} ${key}:</strong> ${groundTruth[key]}`;
-                summaryList.appendChild(row);
-            });
         }
-
-        // =========================================================================
-        // KONTROLNÍ KVÍZ (SLIDE 8)
-        // =========================================================================
-        function selectQuizOption(qNum, answer, btnEl) {
-            state.quiz[`q${qNum}`] = answer;
-            document.getElementById('quiz-warning').classList.add('hidden');
-
-            const container = document.getElementById(`q${qNum}-options`);
-            container.querySelectorAll('.quiz-btn').forEach(b => {
-                b.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
-                b.classList.add('border-slate-200');
-            });
-
-            btnEl.classList.remove('border-slate-200');
-            btnEl.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
-        }
-
-        function finishMission() {
-            if (!state.quiz.q1 || !state.quiz.q2) {
-                document.getElementById('quiz-warning').classList.remove('hidden');
-                return;
-            }
-
-            const q1Correct = state.quiz.q1 === 'B';
-            const q2Correct = state.quiz.q2 === 'B';
-            const quizScore = (q1Correct ? 1 : 0) + (q2Correct ? 1 : 0);
-
-            const totalPoints = state.caseA.found + state.caseB.found + quizScore;
-            const maxPoints = 18;
-            const pct = Math.round((totalPoints / maxPoints) * 100);
-
-            document.getElementById('final-total-title').textContent = `Získali jste ${totalPoints} z ${maxPoints} bodů`;
-            const badge = document.getElementById('final-percent-badge');
-            badge.textContent = `${pct} %`;
-
-            if (pct >= 80) {
-                badge.className = "shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-emerald-100 text-emerald-800 text-center";
-            } else if (pct >= 55) {
-                badge.className = "shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-amber-100 text-amber-800 text-center";
-            } else {
-                badge.className = "shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-red-100 text-red-800 text-center";
-            }
-
-            document.getElementById('res-box-A').textContent = `${state.caseA.found} / 8`;
-            document.getElementById('res-fp-A').textContent = `Chybně označené bezpečné prvky: ${state.caseA.falsePositives}`;
-
-            document.getElementById('res-box-B').textContent = `${state.caseB.found} / 8`;
-            document.getElementById('res-fp-B').textContent = `Chybně označené bezpečné prvky: ${state.caseB.falsePositives}`;
-
-            document.getElementById('res-box-Q').textContent = `${quizScore} / 2`;
-            document.getElementById('res-q-detail').textContent = `Otázka 1: ${q1Correct ? 'Správně' : 'Chyba'} • Otázka 2: ${q2Correct ? 'Správně' : 'Chyba'}`;
-
-            const expContainer = document.getElementById('final-explanations');
-            expContainer.innerHTML = `
-                <div class="p-3.5 rounded-xl border ${q1Correct ? 'bg-emerald-50/60 border-emerald-200' : 'bg-amber-50/60 border-amber-200'}">
-                    <strong>Otázka 1 (Struktura domény v URL):</strong> Správná odpověď je <strong>B</strong> (<code>overeni-udaju.org</code>). Hlavní doména se vždy čte těsně před prvním jednoduchým lomítkem (<code>/login</code>). Část <code>moje.datovaschranka.cz</code> před ní je jen podvodníkem vytvořená subdoména.
-                </div>
-                <div class="p-3.5 rounded-xl border ${q2Correct ? 'bg-emerald-50/60 border-emerald-200' : 'bg-amber-50/60 border-amber-200'}">
-                    <strong>Otázka 2 (Zaheslovaný ZIP s heslem v textu):</strong> Správná odpověď je <strong>A</strong>. Zašifrovaný archiv brání antiviru na poštovním serveru nahlédnout dovnitř a odhalit škodlivý soubor dříve, než ho uživatel sám rozbalí.
-                </div>
-            `;
-
-            goToSlide(9);
-        }
-
-        // =========================================================================
-        // KOMPLETNÍ RESET STANOVIŠTĚ PRO DALŠÍ SKUPINKU
-        // =========================================================================
-        function resetStation() {
-            state.caseA = { submitted: false, found: 0, falsePositives: 0, missed: [] };
-            state.caseB = { submitted: false, found: 0, falsePositives: 0, missed: [] };
-            state.quiz = { q1: null, q2: null };
-
-            // Reset všech klikacích zón
-            document.querySelectorAll('.clue-zone').forEach(z => {
-                z.classList.remove('selected', 'locked', 'eval-correct', 'eval-missed', 'eval-false');
-            });
-
-            // Reset počítadel a panelů
-            ['A', 'B'].forEach(k => {
-                document.getElementById(`counter-case${k}`).textContent = '0 / 8';
-                document.getElementById(`panel-count-${k}`).textContent = '0';
-                document.getElementById(`warn-case${k}`).classList.add('hidden');
-                document.getElementById(`panel-case${k}-pending`).classList.remove('hidden');
-                document.getElementById(`panel-case${k}-done`).classList.add('hidden');
-                document.getElementById(`headers-case${k}`).classList.add('hidden');
-                document.getElementById(`btn-header-case${k}`).textContent = '+ Zobrazit podrobnosti hlavičky';
-            });
-
-            // Reset kvízu
-            document.querySelectorAll('.quiz-btn').forEach(b => {
-                b.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
-                b.classList.add('border-slate-200');
-            });
-            document.getElementById('quiz-warning').classList.add('hidden');
-
-            goToSlide(1);
-        }
-
-        window.onload = function() {
-            goToSlide(1);
-        };
-    </script>
+    };
+</script>
+<script src="assets/app.js"></script>
 </body>
 </html>
