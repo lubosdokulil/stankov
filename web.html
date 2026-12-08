@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Odhalování podvodných webů</title>
+    <!-- Načtení Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Písmo Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        /* Plynulý přechod slidů */
+        .slide-fade {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Zvýraznění prvků v řízeném rozboru (Slidy 2-5) */
+        .theory-target {
+            transition: all 0.25s ease;
+            border-radius: 6px;
+            position: relative;
+        }
+        .theory-target.active-focus {
+            outline: 3px solid #f59e0b;
+            outline-offset: 2px;
+            box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.25);
+            z-index: 20;
+        }
+        .theory-target.past-focus {
+            outline: 2px dashed #cbd5e1;
+            outline-offset: 2px;
+        }
+
+        /* Klikací zóny v praktických případech (Slidy 6 a 7) */
+        .web-zone {
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border-radius: 6px;
+            position: relative;
+        }
+        .web-zone:hover:not(.locked) {
+            outline: 2px dashed #4f46e5;
+            outline-offset: 2px;
+        }
+        .web-zone.selected {
+            outline: 3px solid #ef4444 !important;
+            outline-offset: 2px;
+            background-color: rgba(239, 68, 68, 0.1) !important;
+        }
+        .web-zone.selected::after {
+            content: "!";
+            position: absolute;
+            top: -9px;
+            right: -9px;
+            width: 20px;
+            height: 20px;
+            background-color: #ef4444;
+            color: white;
+            font-size: 11px;
+            font-weight: 800;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+            z-index: 30;
+        }
+
+        /* Stavy po vyhodnocení případu */
+        .web-zone.eval-correct {
+            outline: 3px solid #10b981 !important;
+            background-color: rgba(16, 185, 129, 0.12) !important;
+        }
+        .web-zone.eval-correct::after {
+            content: "✓";
+            background-color: #10b981;
+        }
+        .web-zone.eval-missed {
+            outline: 3px dashed #f59e0b !important;
+            background-color: rgba(245, 158, 11, 0.12) !important;
+        }
+        .web-zone.eval-false {
+            outline: 2px solid #94a3b8 !important;
+            opacity: 0.65;
+        }
+        .web-zone.eval-false::after {
+            content: "×";
+            background-color: #64748b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- HORNÍ NAVIGAČNÍ LIŠTA S UKAZATELEM POSTUPU -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="w-full bg-slate-200 h-1.5">
+            <div id="progress-bar" class="bg-indigo-600 h-1.5 transition-all duration-300" style="width: 11%;"></div>
+        </div>
+
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900 text-white font-extrabold text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                    </svg>
+                </span>
+                <div class="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                    Odhalování podvodných webů
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span id="slide-counter" class="text-xs sm:text-sm font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+                    1 / 9
+                </span>
+                <button onclick="resetStation()" title="Vymazat vše a připravit pro další skupinu" class="text-xs font-semibold text-slate-700 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 transition-colors">
+                    Další skupina
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- HLAVNÍ OBSAHOVÁ PLOCHA -->
+    <main class="flex-grow flex items-center justify-center px-4 sm:px-6 py-6">
+        <div class="max-w-6xl w-full">
+
+            <!-- ================================================================= -->
+            <!-- SLIDE 1: ÚVODNÍ OBRAZOVKA                                         -->
+            <!-- ================================================================= -->
+            <section id="slide-1" class="slide-fade max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12 text-center space-y-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 mx-auto">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">Bezpečnost na internetu</div>
+                    <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                        Odhalování podvodných webů
+                    </h1>
+                    <p class="text-base text-slate-600 leading-relaxed pt-2">
+                        I falešný web dnes může mít zelený zámeček HTTPS a moderní vzhled. Útočníci využívají klamavé domény, falešné platební brány i formuláře kradoucí dvoufázové ověření (2FA). Projděte si 4 ukázky a poté odhalte skryté chyby na dvou podvodných stránkách.
+                    </p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left text-xs sm:text-sm text-slate-700 space-y-1.5">
+                    <div class="font-bold text-slate-900">Co vás čeká:</div>
+                    <div>1. Rozbor 4 hlavních triků na falešných webech.</div>
+                    <div>2. <strong>Případ 1:</strong> Analýza podvodného platebního portálu České pošty (8 stop).</div>
+                    <div>3. <strong>Případ 2:</strong> Analýza falešného přihlášení do Instagramu (8 stop) a závěrečné otázky.</div>
+                </div>
+
+                <div class="pt-2">
+                    <button onclick="goToSlide(2)" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-bold rounded-xl shadow-md hover:shadow-lg transition-all">
+                        Začít
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- SLIDY 2 AŽ 5: ŘÍZENÝ ROZBOR UKÁZKY (STEAM COMMUNITY KLON)          -->
+            <!-- ================================================================= -->
+            <section id="slide-theory" class="hidden slide-fade space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    
+                    <!-- LEVÁ ČÁST: MAKETA PROHLÍŽEČE (7 sloupců) -->
+                    <div class="lg:col-span-7 bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden relative">
+                        <!-- Lišta prohlížeče -->
+                        <div class="bg-slate-200 px-3 pt-2.5 pb-2 border-b border-slate-300 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex gap-1.5 px-1">
+                                        <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                        <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                                        <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+                                    </div>
+                                    <div class="bg-white text-slate-700 text-xs font-medium px-3 py-1 rounded-t-md shadow-sm">
+                                        Steam Community :: Trade Offer #94812
+                                    </div>
+                                </div>
+                                <button type="button" onclick="toggleTheoryCert()" class="text-[11px] font-semibold text-indigo-700 bg-white px-2.5 py-1 rounded border border-slate-300 hover:bg-indigo-50">
+                                    Detail certifikátu HTTPS
+                                </button>
+                            </div>
+
+                            <!-- BOD 1 & 2: ADRESNÍ ŘÁDEK + ZÁMEČEK HTTPS -->
+                            <div id="theory-target-1" class="theory-target bg-white rounded-lg px-3 py-1.5 border border-slate-300 space-y-1.5">
+                                <div class="flex items-center gap-2 text-xs sm:text-sm">
+                                    <span id="theory-target-2" class="theory-target inline-flex items-center gap-1 text-emerald-700 font-semibold bg-emerald-50 px-1.5 py-0.5 rounded text-xs shrink-0 cursor-pointer" onclick="toggleTheoryCert()">
+                                        🔒 HTTPS
+                                    </span>
+                                    <span class="font-mono text-slate-700 truncate">
+                                        https://steamcommunity.com.<strong class="text-slate-900">trade-offer-verify.xyz</strong>/login
+                                    </span>
+                                </div>
+                                <div id="theory-cert-box" class="text-[11px] font-mono bg-slate-50 p-2 rounded border border-slate-200 text-slate-600">
+                                    Vydavatel certifikátu: <span class="text-slate-900 font-semibold">Let's Encrypt (Bezplatný certifikát)</span> • Organizace: <span class="text-red-600 font-semibold">Neověřeno</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Obsah falešného webu Steam -->
+                        <div class="bg-[#171a21] text-white p-6 space-y-5">
+                            <!-- BOD 3: FALEŠNÁ PLATEBNÍ / OVEROVACÍ BRÁNA POŽADUJÍCÍ CVC/PIN -->
+                            <div id="theory-target-3" class="theory-target bg-[#2a475e] border border-sky-400/40 rounded-lg p-3.5 space-y-1.5">
+                                <div class="text-xs sm:text-sm font-bold text-sky-300">
+                                    Ověření věku a peněženky Steam pro přijetí výhry 120 €
+                                </div>
+                                <div class="text-xs text-slate-200">
+                                    Pro připsání výhry zadejte číslo karty, platnost a CVC kód (strhneme 0 Kč).
+                                </div>
+                            </div>
+
+                            <!-- BOD 4: FORMULÁŘ KRADOUCÍ 2FA KÓD V REÁLNÉM ČASE -->
+                            <div id="theory-target-4" class="theory-target bg-[#1b2838] p-4 rounded-xl border border-slate-700 space-y-3">
+                                <div class="text-sm font-bold text-sky-400 uppercase tracking-wide">Přihlášení k účtu Steam</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] text-slate-400 uppercase mb-1">Uživatelské jméno</label>
+                                        <input type="text" disabled value="pro_gamer_cz" class="w-full bg-[#32353c] border border-slate-600 rounded px-3 py-1.5 text-xs text-slate-300">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] text-slate-400 uppercase mb-1">Heslo</label>
+                                        <input type="password" disabled value="••••••••••" class="w-full bg-[#32353c] border border-slate-600 rounded px-3 py-1.5 text-xs text-slate-300">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] text-amber-400 font-bold uppercase mb-1">Kód ze Steam Guard mobilní aplikace *</label>
+                                    <input type="text" disabled placeholder="Zadejte 5místný kód z mobilu" class="w-full bg-[#32353c] border border-amber-500/50 rounded px-3 py-1.5 text-xs text-slate-300">
+                                </div>
+                                <button type="button" disabled class="w-full bg-sky-600 text-white font-bold py-2 rounded text-sm">
+                                    Přihlásit se a potvrdit
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PRAVÁ ČÁST: VYSVĚTLOVACÍ PANEL (5 sloupců) -->
+                    <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-6 sm:p-7 flex flex-col justify-between space-y-6">
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between">
+                                <span id="theory-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                                    Ukázka 1 z 4
+                                </span>
+                            </div>
+
+                            <h2 id="theory-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
+                                1. Struktura URL a subdomény zprava od lomítka
+                            </h2>
+
+                            <p id="theory-desc" class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                                Adresa <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-900 font-semibold">steamcommunity.com.trade-offer-verify.xyz/login</code> vypadá na začátku jako pravý Steam. Hlavní doména se ale vždy čte až <strong>těsně před prvním jednoduchým lomítkem (/)</strong> – tedy podvodné <code class="bg-slate-100 px-1.5 py-0.5 rounded text-red-600 font-semibold">trade-offer-verify.xyz</code>.
+                            </p>
+
+                            <div class="bg-indigo-50/70 border border-indigo-100 rounded-lg p-4">
+                                <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1">Pravidlo pro kontrolu:</div>
+                                <p id="theory-tip" class="text-sm font-medium text-slate-800">
+                                    Čti adresu zprava od prvního lomítka směrem doleva. Vše před hlavní doménou si může útočník pojmenovat jakkoli.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                            <button onclick="prevSlide()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+                                ← Zpět
+                            </button>
+                            <button onclick="nextSlide()" class="flex-grow sm:flex-grow-0 inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg shadow-sm transition-colors">
+                                <span id="theory-next-btn">Další ukázka (2/4)</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- SLIDE 6: PRAKTICKÝ PŘÍPAD 1 (ČESKÁ POŠTA – 8 STOP + 3 NÁVNADY)    -->
+            <!-- ================================================================= -->
+            <section id="slide-caseA" class="hidden slide-fade space-y-5">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-2.5 py-0.5 text-xs font-bold bg-amber-100 text-amber-900 rounded-full">Případ 1 z 2 • Doprava a platby</span>
+                            <span class="text-xs font-medium text-slate-400">8 varovných signálů + 3 bezpečné prvky</span>
+                        </div>
+                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">
+                            Prozkoumejte podvodný web České pošty a označte 8 podezřelých částí
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                            Klikněte na zámeček HTTPS (nebo tlačítko detailu certifikátu), zkontrolujte platební formulář i odkazy v patičce.
+                        </p>
+                    </div>
+                    <div class="shrink-0 flex items-center gap-3">
+                        <div class="bg-slate-100 px-4 py-2 rounded-lg text-center border border-slate-200">
+                            <div class="text-[11px] font-semibold uppercase text-slate-500">Označeno</div>
+                            <div id="counter-caseA" class="text-xl font-extrabold text-indigo-600">0 / 8</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Maketa prohlížeče Česká pošta (8 sloupců) -->
+                    <div class="lg:col-span-8 bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden relative">
+                        <!-- Lišta prohlížeče -->
+                        <div class="bg-slate-200 px-3 pt-2.5 pb-2 border-b border-slate-300 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex gap-1.5 px-1">
+                                        <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                        <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                                        <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+                                    </div>
+                                    <div class="bg-white text-slate-700 text-xs font-medium px-3 py-1 rounded-t-md shadow-sm">
+                                        Česká pošta — Sledování a doplatek zásilky
+                                    </div>
+                                </div>
+                                <button type="button" id="btn-cert-caseA" onclick="toggleCertBox('cert-caseA', 'btn-cert-caseA')" class="text-[11px] font-semibold text-indigo-700 bg-white hover:bg-indigo-50 px-2.5 py-1 rounded border border-slate-300 transition-colors">
+                                    + Detail certifikátu
+                                </button>
+                            </div>
+
+                            <!-- STOPA A1: Klamavá subdoména ceskaposta.cz.balik-doruceni.xyz -->
+                            <div data-case="A" data-id="A1" onclick="toggleWebZone(this)" class="web-zone bg-white rounded-lg px-3 py-1.5 border border-slate-300 flex items-center gap-2 text-xs sm:text-sm">
+                                <span onclick="event.stopPropagation(); toggleCertBox('cert-caseA', 'btn-cert-caseA')" title="Klikni pro zobrazení certifikátu" class="text-emerald-700 font-semibold text-xs shrink-0 hover:underline">
+                                    🔒 https://
+                                </span>
+                                <span class="font-mono text-slate-800 truncate">
+                                    <strong>ceskaposta.cz.balik-doruceni.xyz</strong>/platba-cla
+                                </span>
+                            </div>
+
+                            <!-- Rozbalovací detail certifikátu -->
+                            <div id="cert-caseA" class="hidden bg-white p-2.5 rounded-lg border border-slate-300 text-xs font-mono">
+                                <!-- STOPA A2: Certifikát vydaný pro anonymní doménu -->
+                                <div data-case="A" data-id="A2" onclick="toggleWebZone(this)" class="web-zone p-1 text-slate-700">
+                                    Certifikát HTTPS vydán pro: <strong class="text-slate-900">*.balik-doruceni.xyz</strong> • Organizace: <strong>Neověřeno (Anonymní registrace)</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Obsah webu Česká pošta -->
+                        <div class="p-5 sm:p-6 space-y-5 bg-slate-50">
+                            <!-- Horní pruh webu -->
+                            <div class="bg-blue-900 text-white p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-lg bg-amber-400 text-blue-950 font-black flex items-center justify-center text-lg">
+                                        ČP
+                                    </div>
+                                    <div>
+                                        <div class="font-extrabold text-base tracking-tight">Česká pošta • Online celní řízení</div>
+                                        <!-- NÁVNADA SAFE_A1: Reálný formát podacího čísla -->
+                                        <div data-case="A" data-id="SAFE_A1" onclick="toggleWebZone(this)" class="web-zone px-1 text-xs text-blue-200 inline-block">
+                                            Číslo zásilky: DR894120584CZ
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- STOPA A3: Falešný odpočet -->
+                                <div data-case="A" data-id="A3" onclick="toggleWebZone(this)" class="web-zone bg-red-600 px-3 py-1.5 rounded-lg text-xs font-bold text-white">
+                                    Zásilka bude skartována za: 09:58
+                                </div>
+                            </div>
+
+                            <!-- Hlavní karta -->
+                            <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+                                <!-- STOPA A4: Nesmyslný důvod – celní poplatek 39 Kč za vnitrostátní balík -->
+                                <div data-case="A" data-id="A4" onclick="toggleWebZone(this)" class="web-zone p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs sm:text-sm text-slate-800">
+                                    Váš vnitrostátní balík z českého e-shopu byl zastaven na celním skladě. Pro uvolnění uhraďte <strong>celní poplatek 39 Kč</strong>.
+                                </div>
+
+                                <!-- Formulář platební karty -->
+                                <div class="space-y-3">
+                                    <!-- NÁVNADA SAFE_A2: Běžné pole pro doručovací PSČ -->
+                                    <div data-case="A" data-id="SAFE_A2" onclick="toggleWebZone(this)" class="web-zone p-1.5">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">PSČ doručovací pošty</label>
+                                        <input type="text" disabled value="180 00" class="w-full sm:w-40 bg-slate-100 border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-600">
+                                    </div>
+
+                                    <!-- STOPA A5: Požadavek na PIN ke kartě a zůstatek na účtu -->
+                                    <div data-case="A" data-id="A5" onclick="toggleWebZone(this)" class="web-zone p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2.5">
+                                        <div class="text-xs font-bold text-slate-900">Údaje platební karty pro ověření:</div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                            <div>
+                                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Číslo karty a CVV kód</label>
+                                                <input type="text" disabled placeholder="4532 •••• •••• •••• / 814" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-400">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-semibold text-slate-800 mb-1">PIN ke kartě a aktuální zůstatek na účtu *</label>
+                                                <input type="text" disabled placeholder="Např. 4821 / 14 500 Kč" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-400">
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- STOPA A6: Tlačítko bez potvrzení bankovní identitou / 3D Secure -->
+                                    <div data-case="A" data-id="A6" onclick="toggleWebZone(this)" class="web-zone p-1.5 inline-block">
+                                        <button type="button" disabled class="bg-blue-800 text-white font-bold px-5 py-2.5 rounded-lg text-xs sm:text-sm">
+                                            Strhnout 39 Kč okamžitě bez potvrzení v bance
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Patička webu -->
+                            <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                <!-- NÁVNADA SAFE_A3: Skutečné sídlo České pošty -->
+                                <span data-case="A" data-id="SAFE_A3" onclick="toggleWebZone(this)" class="web-zone p-1">
+                                    Česká pošta, s.p., Politických vězňů 909/4, 225 99 Praha 1
+                                </span>
+
+                                <div class="flex gap-3">
+                                    <!-- STOPA A7: Nefunkční odkaz # -->
+                                    <a href="javascript:void(0)"
+                                       data-case="A" data-id="A7" onclick="toggleWebZone(this)"
+                                       onmouseenter="showUrlTooltip('tooltip-webA', 'https://ceskaposta.cz.balik-doruceni.xyz/platba-cla#')"
+                                       onmouseleave="hideUrlTooltip('tooltip-webA')"
+                                       class="web-zone p-1 underline text-slate-600">
+                                        Reklamační řád (#)
+                                    </a>
+                                    <!-- STOPA A8: Cizí kontakt v patičce -->
+                                    <a href="javascript:void(0)"
+                                       data-case="A" data-id="A8" onclick="toggleWebZone(this)"
+                                       onmouseenter="showUrlTooltip('tooltip-webA', 'mailto:podpora.posta99@gmail.com')"
+                                       onmouseleave="hideUrlTooltip('tooltip-webA')"
+                                       class="web-zone p-1 underline text-slate-600">
+                                        Kontakt: podpora.posta99@gmail.com
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="tooltip-webA" class="hidden bg-slate-800 text-white text-[11px] font-mono px-3 py-1 truncate"></div>
+                    </div>
+
+                    <!-- Pravý panel pro Případ 1 (4 sloupce) -->
+                    <div class="lg:col-span-4 space-y-4">
+                        <div id="panel-webA-pending" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-900">Postup analýzy (Případ 1)</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                Prohlédněte si celý web od adresního řádku (klikněte i na <strong>+ Detail certifikátu</strong>) přes platební formulář až po odkazy v patičce.
+                            </p>
+                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
+                                <div>• Vybráno prvků: <strong id="panel-count-A" class="text-slate-900">0</strong> z 8</div>
+                                <div>• Pro odevzdání vyberte alespoň 5 prvků.</div>
+                            </div>
+
+                            <div id="warn-webA" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                                Označte nejprve alespoň 5 podezřelých částí webové stránky.
+                            </div>
+
+                            <button onclick="submitWebCase('A')" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
+                                Odevzdat analýzu Případu 1
+                            </button>
+                        </div>
+
+                        <div id="panel-webA-done" class="hidden bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <div>
+                                    <div class="text-xs font-bold uppercase text-slate-400">Výsledek Případu 1</div>
+                                    <div id="score-text-A" class="text-lg font-extrabold text-slate-900">0 / 8 stop</div>
+                                </div>
+                                <span id="badge-A" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">Hotovo</span>
+                            </div>
+                            <p id="feedback-msg-A" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+                            <div id="list-summary-A" class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs"></div>
+                            <button onclick="goToSlide(7)" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
+                                Pokračovat na Případ 2 →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- SLIDE 7: PRAKTICKÝ PŘÍPAD 2 (KLON INSTAGRAMU – 8 STOP + 3 NÁVNADY)-->
+            <!-- ================================================================= -->
+            <section id="slide-caseB" class="hidden slide-fade space-y-5">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-2.5 py-0.5 text-xs font-bold bg-pink-100 text-pink-900 rounded-full">Případ 2 z 2 • Sociální sítě</span>
+                            <span class="text-xs font-medium text-slate-400">8 skrytých stop + 3 bezpečné prvky</span>
+                        </div>
+                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">
+                            Falešné ověření účtu Instagram – odhalte 8 nenápadných triků
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                            Sledujte každé písmeno v adresním řádku, rozklikněte detail certifikátu, zkontrolujte formulář i odkazy v patičce.
+                        </p>
+                    </div>
+                    <div class="shrink-0 flex items-center gap-3">
+                        <div class="bg-slate-100 px-4 py-2 rounded-lg text-center border border-slate-200">
+                            <div class="text-[11px] font-semibold uppercase text-slate-500">Označeno</div>
+                            <div id="counter-caseB" class="text-xl font-extrabold text-indigo-600">0 / 8</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Maketa prohlížeče Instagram (8 sloupců) -->
+                    <div class="lg:col-span-8 bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden relative">
+                        <!-- Lišta prohlížeče -->
+                        <div class="bg-slate-200 px-3 pt-2.5 pb-2 border-b border-slate-300 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex gap-1.5 px-1">
+                                        <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                        <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                                        <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+                                    </div>
+                                    <div class="bg-white text-slate-700 text-xs font-medium px-3 py-1 rounded-t-md shadow-sm">
+                                        Instagram • Centrum nápovědy a ověření
+                                    </div>
+                                </div>
+                                <button type="button" id="btn-cert-caseB" onclick="toggleCertBox('cert-caseB', 'btn-cert-caseB')" class="text-[11px] font-semibold text-indigo-700 bg-white hover:bg-indigo-50 px-2.5 py-1 rounded border border-slate-300 transition-colors">
+                                    + Detail certifikátu
+                                </button>
+                            </div>
+
+                            <!-- STOPA B1: Typosquatting doména lnstagram-badge-help.com (malé L místo i) -->
+                            <div data-case="B" data-id="B1" onclick="toggleWebZone(this)" class="web-zone bg-white rounded-lg px-3 py-1.5 border border-slate-300 flex items-center gap-2 text-xs sm:text-sm">
+                                <span onclick="event.stopPropagation(); toggleCertBox('cert-caseB', 'btn-cert-caseB')" title="Klikni pro zobrazení certifikátu" class="text-emerald-700 font-semibold text-xs shrink-0 hover:underline">
+                                    🔒 https://
+                                </span>
+                                <span class="font-mono text-slate-800 truncate">
+                                    www.<strong>lnstagram-badge-help.com</strong>/copyright-appeal
+                                </span>
+                            </div>
+
+                            <!-- Rozbalovací detail certifikátu -->
+                            <div id="cert-caseB" class="hidden bg-white p-2.5 rounded-lg border border-slate-300 text-xs font-mono">
+                                <!-- STOPA B2: Vlastník certifikátu není Meta Platforms -->
+                                <div data-case="B" data-id="B2" onclick="toggleWebZone(this)" class="web-zone p-1 text-slate-700">
+                                    Vlastník certifikátu: <strong>Neznámý (Chybí ověření Meta Platforms, Inc.)</strong> • Vydáno před 2 hodinami
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Obsah falešné stránky Instagram -->
+                        <div class="p-6 bg-slate-50 space-y-5">
+                            <div class="max-w-md mx-auto bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
+                                <div class="text-center space-y-1">
+                                    <!-- NÁVNADA SAFE_B1: Běžný název služby -->
+                                    <div data-case="B" data-id="SAFE_B1" onclick="toggleWebZone(this)" class="web-zone p-1 inline-block">
+                                        <span class="font-serif italic font-black text-2xl text-slate-900">Instagram</span>
+                                    </div>
+                                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Oddělení autorských práv</div>
+                                </div>
+
+                                <!-- STOPA B3: Vyhrožování smazáním účtu za porušení práv + časový odpočet -->
+                                <div data-case="B" data-id="B3" onclick="toggleWebZone(this)" class="web-zone p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-slate-800 leading-relaxed">
+                                    Na vašem profilu bylo nahlášeno porušení autorských práv. Pokud nepodáte odvolání <strong>do 14:59 minut</strong>, bude váš účet trvale odstraněn z databáze.
+                                </div>
+
+                                <!-- Formulář -->
+                                <div class="space-y-3">
+                                    <!-- NÁVNADA SAFE_B2: Standardní přihlašovací jméno -->
+                                    <div data-case="B" data-id="SAFE_B2" onclick="toggleWebZone(this)" class="web-zone p-1.5">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1">Uživatelské jméno na Instagramu</label>
+                                        <input type="text" disabled placeholder="@tvoje_jmeno" class="w-full bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-500">
+                                    </div>
+
+                                    <!-- STOPA B4: Požadavek na heslo k Instagramu I heslo k e-mailu -->
+                                    <div data-case="B" data-id="B4" onclick="toggleWebZone(this)" class="web-zone p-2.5 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+                                        <div>
+                                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Heslo k Instagramu *</label>
+                                            <input type="password" disabled value="••••••••••" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-400">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-slate-900 mb-1">Heslo k vašemu propojenému e-mailu (pro ověření vlastnictví) *</label>
+                                            <input type="password" disabled placeholder="Zadejte heslo od e-mailové schránky" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-400">
+                                        </div>
+                                    </div>
+
+                                    <!-- STOPA B5: Požadavek na 6místný záložní 2FA kód -->
+                                    <div data-case="B" data-id="B5" onclick="toggleWebZone(this)" class="web-zone p-2 bg-slate-50 rounded-lg border border-slate-200">
+                                        <label class="block text-[11px] font-bold text-slate-900 mb-1">6místný ověřovací kód z SMS / Authenticatoru *</label>
+                                        <input type="text" disabled placeholder="000 000" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-400">
+                                    </div>
+
+                                    <!-- STOPA B6: Odkaz ke stažení škodlivého souboru -->
+                                    <div data-case="B" data-id="B6" onclick="toggleWebZone(this)" class="web-zone p-2.5 bg-indigo-50 border border-indigo-200 rounded-lg text-xs flex items-center justify-between gap-2">
+                                        <span class="text-slate-700">Povinný doplněk prohlížeče:</span>
+                                        <a href="javascript:void(0)"
+                                           onmouseenter="showUrlTooltip('tooltip-webB', 'https://www.lnstagram-badge-help.com/files/Meta_Security_Patch.exe')"
+                                           onmouseleave="hideUrlTooltip('tooltip-webB')"
+                                           class="font-mono font-bold text-indigo-700 underline">
+                                            Stáhnout Meta_Security_Patch.exe
+                                        </a>
+                                    </div>
+
+                                    <button type="button" disabled class="w-full bg-blue-500 text-white font-bold py-2 rounded-lg text-xs sm:text-sm">
+                                        Odeslat odvolání
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Patička -->
+                            <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                <!-- NÁVNADA SAFE_B3: Skutečný název mateřské firmy Meta -->
+                                <span data-case="B" data-id="SAFE_B3" onclick="toggleWebZone(this)" class="web-zone p-1">
+                                    © 2026 Instagram from Meta
+                                </span>
+
+                                <div class="flex gap-3">
+                                    <!-- STOPA B7: Odkaz na nápovědu vede na cizí doménu -->
+                                    <a href="javascript:void(0)"
+                                       data-case="B" data-id="B7" onclick="toggleWebZone(this)"
+                                       onmouseenter="showUrlTooltip('tooltip-webB', 'http://free-followers-boost.ru/help')"
+                                       onmouseleave="hideUrlTooltip('tooltip-webB')"
+                                       class="web-zone p-1 underline">
+                                        Nápověda
+                                    </a>
+                                    <!-- STOPA B8: Podezřelá podpora přes Telegram -->
+                                    <span data-case="B" data-id="B8" onclick="toggleWebZone(this)" class="web-zone p-1">
+                                        Podpora: @insta_help_desk_bot (Telegram)
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="tooltip-webB" class="hidden bg-slate-800 text-white text-[11px] font-mono px-3 py-1 truncate"></div>
+                    </div>
+
+                    <!-- Pravý panel pro Případ 2 (4 sloupce) -->
+                    <div class="lg:col-span-4 space-y-4">
+                        <div id="panel-webB-pending" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-900">Postup analýzy (Případ 2)</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                Pozorně čtěte každé písmeno v adresním řádku (pozor na záměnu <code>i</code> a <code>l</code>), otevřete detail certifikátu a zkontrolujte, co všechno formulář požaduje.
+                            </p>
+                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
+                                <div>• Vybráno prvků: <strong id="panel-count-B" class="text-slate-900">0</strong> z 8</div>
+                                <div>• Pro odevzdání vyberte alespoň 5 prvků.</div>
+                            </div>
+
+                            <div id="warn-webB" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                                Označte nejprve alespoň 5 podezřelých částí webu.
+                            </div>
+
+                            <button onclick="submitWebCase('B')" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
+                                Odevzdat analýzu Případu 2
+                            </button>
+                        </div>
+
+                        <div id="panel-webB-done" class="hidden bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <div>
+                                    <div class="text-xs font-bold uppercase text-slate-400">Výsledek Případu 2</div>
+                                    <div id="score-text-B" class="text-lg font-extrabold text-slate-900">0 / 8 stop</div>
+                                </div>
+                                <span id="badge-B" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800">Hotovo</span>
+                            </div>
+                            <p id="feedback-msg-B" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+                            <div id="list-summary-B" class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs"></div>
+                            <button onclick="goToSlide(8)" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl shadow-sm transition-colors">
+                                Přejít na závěrečné otázky →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- SLIDE 8: ZÁVĚREČNÝ DOTAZNÍK (3 LOGICKÉ SCÉNÁŘE)                    -->
+            <!-- ================================================================= -->
+            <section id="slide-quiz" class="hidden slide-fade max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+                <div class="border-b border-slate-100 pb-4">
+                    <span class="px-2.5 py-0.5 text-xs font-bold bg-indigo-100 text-indigo-800 rounded-full">Závěrečná prověrka</span>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
+                        3 praktické situace k zamyšlení
+                    </h2>
+                    <p class="text-sm text-slate-600 mt-1">
+                        Vyberte v každé situaci správné zdůvodnění, jak podvod funguje.
+                    </p>
+                </div>
+
+                <!-- Otázka 1 -->
+                <div class="space-y-2.5">
+                    <div class="font-bold text-sm sm:text-base text-slate-900 leading-snug">
+                        1. Kamarád ti pošle odkaz na soutěž o herní skiny: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-700 font-mono text-xs sm:text-sm">https://steamcommunity.com.prihlaseni-ucet.cz/auth/login</code>. Na stránce svítí zelený zámeček a design je k nerozeznání od oficiálního webu. Komu ve skutečnosti odešleš své přihlašovací údaje, pokud vyplníš formulář?
+                    </div>
+                    <div class="space-y-2" id="q1-options">
+                        <button type="button" onclick="selectQuizOption(1, 'A', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            a) Společnosti Valve (provozovateli Steamu), protože adresa začíná slovem <code class="font-mono text-xs">steamcommunity.com</code> a spojení je šifrované (HTTPS).
+                        </button>
+                        <button type="button" onclick="selectQuizOption(1, 'B', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            b) Majiteli domény <code class="font-mono text-xs">prihlaseni-ucet.cz</code>, protože hlavní doména se vždy čte těsně před prvním jednoduchým lomítkem <code class="font-mono text-xs">/</code> a <code class="font-mono text-xs">steamcommunity.com</code> je zde jen její subdoména.
+                        </button>
+                        <button type="button" onclick="selectQuizOption(1, 'C', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            c) Nikomu, protože prohlížeč automaticky zablokuje odeslání hesla na subdoménu s pomlčkou.
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Otázka 2 -->
+                <div class="space-y-2.5 pt-2">
+                    <div class="font-bold text-sm sm:text-base text-slate-900 leading-snug">
+                        2. Útočník vytvořil dokonalou kopii přihlášení do Instagramu. Zadal jsi na ni své jméno i heslo a vzápětí ti přišla SMS s 6místným ověřovacím kódem (2FA), který po tobě podvodný web také chce. Proč je nebezpečné tento kód na stránku zadat, i když má platnost jen 30 sekund?
+                    </div>
+                    <div class="space-y-2" id="q2-options">
+                        <button type="button" onclick="selectQuizOption(2, 'A', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            a) Útočníkův server kód během těch 30 sekund automaticky přepošle na skutečný Instagram, přihlásí se za tebe a může ihned změnit heslo i e-mail, čímž ti účet natrvalo ukradne.
+                        </button>
+                        <button type="button" onclick="selectQuizOption(2, 'B', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            b) Zadaný 6místný kód umožní útočníkovi zpětně vypočítat tvoje hlavní heslo k e-mailu i k bankovnictví.
+                        </button>
+                        <button type="button" onclick="selectQuizOption(2, 'C', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            c) SMS kód obsahuje tvoje telefonní číslo a rodné číslo, které se tímto uloží do veřejné databáze.
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Otázka 3 -->
+                <div class="space-y-2.5 pt-2">
+                    <div class="font-bold text-sm sm:text-base text-slate-900 leading-snug">
+                        3. Prodáváš na bazaru starší mobil za 3 500 Kč. Kupující napíše, že už zaplatil přes kurýrní službu, a pošle ti odkaz na web, kde máš pro přijetí peněz zadat číslo své platební karty, datum platnosti a CVC kód (a případně potvrdit platbu v bankovnictví). V čem je hlavní logický podvod?
+                    </div>
+                    <div class="space-y-2" id="q3-options">
+                        <button type="button" onclick="selectQuizOption(3, 'A', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            a) Pro přijetí peněz na účet se nikdy nezadává CVC kód z karty ani se nepotvrzuje odchozí transakce – tyto údaje slouží výhradně k tomu, aby někdo peníze strhl z tvého účtu.
+                        </button>
+                        <button type="button" onclick="selectQuizOption(3, 'B', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            b) Kurýrní služby v Česku nepřijímají platby kartou online, ale pouze v hotovosti při předání balíku.
+                        </button>
+                        <button type="button" onclick="selectQuizOption(3, 'C', this)" class="quiz-btn w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 text-xs sm:text-sm font-medium text-slate-800 transition-all">
+                            c) Odkaz neobsahuje koncovku <code class="font-mono text-xs">.gov.cz</code>, kterou musí mít každá česká platební brána.
+                        </button>
+                    </div>
+                </div>
+
+                <div id="quiz-warning" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                    Odpovězte prosím na všechny 3 otázky před zobrazením celkového výsledku.
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex justify-end">
+                    <button onclick="finishMission()" class="w-full sm:w-auto px-7 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-base font-bold rounded-xl shadow-md transition-colors">
+                        Zobrazit celkové vyhodnocení →
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- SLIDE 9: CELKOVÉ VYHODNOCENÍ A RESET                              -->
+            <!-- ================================================================= -->
+            <section id="slide-results" class="hidden slide-fade max-w-4xl mx-auto space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+                    
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-6">
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">Celkové skóre</div>
+                            <h2 id="final-total-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                                Získali jste 0 z 19 bodů
+                            </h2>
+                            <p class="text-sm text-slate-600 mt-1">
+                                Součet bodů z Případu 1 (8), Případu 2 (8) a závěrečných otázek (3).
+                            </p>
+                        </div>
+                        <div id="final-percent-badge" class="shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-emerald-100 text-emerald-800 text-center">
+                            0 %
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-xs font-bold text-slate-400 uppercase">Případ 1 (Česká pošta)</div>
+                            <div id="res-box-A" class="text-xl font-extrabold text-slate-900 mt-1">0 / 8</div>
+                            <div id="res-fp-A" class="text-xs text-slate-500 mt-0.5">Chybně označené bezpečné prvky: 0</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-xs font-bold text-slate-400 uppercase">Případ 2 (Instagram)</div>
+                            <div id="res-box-B" class="text-xl font-extrabold text-slate-900 mt-1">0 / 8</div>
+                            <div id="res-fp-B" class="text-xs text-slate-500 mt-0.5">Chybně označené bezpečné prvky: 0</div>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-xs font-bold text-slate-400 uppercase">Závěrečné otázky</div>
+                            <div id="res-box-Q" class="text-xl font-extrabold text-slate-900 mt-1">0 / 3</div>
+                            <div id="res-q-detail" class="text-xs text-slate-500 mt-0.5">Praktické situace</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2">
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500">
+                            Správná řešení závěrečných otázek:
+                        </h3>
+                        <div id="final-explanations" class="space-y-2.5 text-xs sm:text-sm"></div>
+                    </div>
+
+                    <div class="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="text-xs text-slate-500">
+                            Před odchodem klikněte na tlačítko vpravo, aby se stránka připravila pro další skupinu.
+                        </div>
+                        <button onclick="resetStation()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-slate-900 hover:bg-slate-800 text-white text-base font-bold rounded-xl shadow-md transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Další skupina
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- PATIČKA -->
+    <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-400">
+        Odhalování podvodných webů • Vždy kontroluj přesnou doménu v adresním řádku prohlížeče!
+    </footer>
+
+    <script>
+        // =========================================================================
+        // STAV APLIKACE A DATA
+        // =========================================================================
+        let currentSlide = 1;
+        const totalSlides = 9;
+
+        const state = {
+            caseA: { submitted: false, found: 0, falsePositives: 0 },
+            caseB: { submitted: false, found: 0, falsePositives: 0 },
+            quiz: { q1: null, q2: null, q3: null }
+        };
+
+        const theorySteps = [
+            {
+                targetId: "theory-target-1",
+                title: "1. Struktura URL a subdomény zprava od lomítka",
+                desc: "Adresa steamcommunity.com.trade-offer-verify.xyz/login vypadá na začátku jako pravý Steam. Hlavní doména se ale vždy čte až těsně před prvním jednoduchým lomítkem (/) – tedy podvodné trade-offer-verify.xyz.",
+                tip: "Čti adresu zprava od prvního lomítka směrem doleva. Vše před hlavní doménou si může útočník pojmenovat jakkoli."
+            },
+            {
+                targetId: "theory-target-2",
+                title: "2. Zámeček HTTPS vs. vlastník certifikátu",
+                desc: "Zelený zámeček HTTPS pouze šifruje spojení mezi tvým prohlížečem a serverem, ale neověřuje poctivost majitele webu. Bezplatný certifikát si dnes může vystavit kdokoliv – po kliknutí na detail certifikátu vidíš, že organizace není ověřena.",
+                tip: "Vždy rozklikni detail certifikátu, pokud máš o důvěryhodnosti webu jakékoli pochybnosti."
+            },
+            {
+                targetId: "theory-target-3",
+                title: "3. Falešná platební brána a požadavek na CVC / PIN",
+                desc: "Podvodné weby často tvrdí, že ti chtějí poslat výhru nebo peníze za prodané zboží, a vyžadují číslo karty, platnost a CVC kód (případně i PIN). Ve skutečnosti tyto údaje slouží výhradně k odčerpání peněz z tvého účtu.",
+                tip: "Pro příjem peněz na účet nikdy nikomu nedáváš údaje ze své platební karty!"
+            },
+            {
+                targetId: "theory-target-4",
+                title: "4. Krádež 2FA kódu v reálném čase",
+                desc: "Formulář chce kromě hesla i jednorázový 2FA kód z mobilní aplikace nebo SMS. Útočníkův server tyto údaje okamžitě přepošle na originální web, přihlásí se místo tebe a změní ti heslo i e-mail.",
+                tip: "Nikdy nezadávej jednorázový 2FA kód na stránce, jejíž hlavní doménu jsi pečlivě neověřil."
+            }
+        ];
+
+        const explanationsA = {
+            A1: "Klamavá subdoména ceskaposta.cz.balik-doruceni.xyz (hlavní doménou webu je balik-doruceni.xyz).",
+            A2: "Certifikát HTTPS je vydán pro anonymní doménu *.balik-doruceni.xyz bez ověření organizace.",
+            A3: "Falešný časový odpočet (09:58) vyhrožující skartací zásilky.",
+            A4: "Nesmyslný důvod – u vnitrostátního balíku z českého e-shopu se žádné clo neplatí.",
+            A5: "Požadavek na PIN ke kartě a aktuální zůstatek na účtu (žádný e-shop ani pošta je nikdy nechce).",
+            A6: "Tlačítko slibuje stržení peněz bez bezpečnostního potvrzení v bankovní aplikaci (3D Secure).",
+            A7: "Nefunkční odkaz (#) v patičce místo skutečného reklamačního řádu.",
+            A8: "E-mail podpory v patičce vede na běžný účet podpora.posta99@gmail.com."
+        };
+
+        const explanationsB = {
+            B1: "Typosquatting doména lnstagram-badge-help.com (malé „l“ na začátku místo „i“).",
+            B2: "Detail certifikátu odhaluje, že web nepatří společnosti Meta Platforms, Inc.",
+            B3: "Vyhrožování trvalým smazáním účtu do 14:59 minut kvůli autorským právům.",
+            B4: "Požadavek na zadání hesla nejen k Instagramu, ale i k vaší soukromé e-mailové schránce.",
+            B5: "Pokus o vylákání 6místného ověřovacího kódu (2FA) pro okamžité převzetí účtu.",
+            B6: "Odkaz ke stažení spustitelného viru Meta_Security_Patch.exe vydávaného za doplněk prohlížeče.",
+            B7: "Odkaz „Nápověda“ v patičce směřuje na cizí web http://free-followers-boost.ru/help.",
+            B8: "Oficiální podpora Instagramu nikdy nekomunikuje přes anonymní boty na Telegramu."
+        };
+
+        // =========================================================================
+        // NAVIGACE MEZI SLIDY
+        // =========================================================================
+        function goToSlide(slideNum) {
+            currentSlide = slideNum;
+
+            const pct = Math.round((currentSlide / totalSlides) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('slide-counter').textContent = `${currentSlide} / ${totalSlides}`;
+
+            document.getElementById('slide-1').classList.add('hidden');
+            document.getElementById('slide-theory').classList.add('hidden');
+            document.getElementById('slide-caseA').classList.add('hidden');
+            document.getElementById('slide-caseB').classList.add('hidden');
+            document.getElementById('slide-quiz').classList.add('hidden');
+            document.getElementById('slide-results').classList.add('hidden');
+
+            if (currentSlide === 1) {
+                document.getElementById('slide-1').classList.remove('hidden');
+            } else if (currentSlide >= 2 && currentSlide <= 5) {
+                document.getElementById('slide-theory').classList.remove('hidden');
+                renderTheoryStep(currentSlide - 2);
+            } else if (currentSlide === 6) {
+                document.getElementById('slide-caseA').classList.remove('hidden');
+            } else if (currentSlide === 7) {
+                document.getElementById('slide-caseB').classList.remove('hidden');
+            } else if (currentSlide === 8) {
+                document.getElementById('slide-quiz').classList.remove('hidden');
+            } else if (currentSlide === 9) {
+                document.getElementById('slide-results').classList.remove('hidden');
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides) goToSlide(currentSlide + 1);
+        }
+
+        function prevSlide() {
+            if (currentSlide > 1) goToSlide(currentSlide - 1);
+        }
+
+        // =========================================================================
+        // TEORETICKÝ ROZBOR (SLIDY 2–5)
+        // =========================================================================
+        function renderTheoryStep(idx) {
+            const step = theorySteps[idx];
+            document.getElementById('theory-badge').textContent = `Ukázka ${idx + 1} z 4`;
+            document.getElementById('theory-title').textContent = step.title;
+            document.getElementById('theory-desc').textContent = step.desc;
+            document.getElementById('theory-tip').textContent = step.tip;
+
+            theorySteps.forEach((item, i) => {
+                const el = document.getElementById(item.targetId);
+                if (!el) return;
+                el.classList.remove('active-focus', 'past-focus');
+                if (i === idx) el.classList.add('active-focus');
+                else if (i < idx) el.classList.add('past-focus');
+            });
+
+            const btn = document.getElementById('theory-next-btn');
+            btn.textContent = idx < 3 ? `Další ukázka (${idx + 2}/4)` : "Přejít na Případ 1";
+        }
+
+        function toggleTheoryCert() {
+            document.getElementById('theory-cert-box').classList.toggle('hidden');
+        }
+
+        // =========================================================================
+        // POMOCNÉ FUNKCE PRO CERTIFIKÁTY A NÁHLEDY ODKAZŮ
+        // =========================================================================
+        function toggleCertBox(boxId, btnId) {
+            const box = document.getElementById(boxId);
+            const btn = document.getElementById(btnId);
+            if (box.classList.contains('hidden')) {
+                box.classList.remove('hidden');
+                btn.textContent = "− Skrýt certifikát";
+            } else {
+                box.classList.add('hidden');
+                btn.textContent = "+ Detail certifikátu";
+            }
+        }
+
+        function showUrlTooltip(tooltipId, urlText) {
+            const el = document.getElementById(tooltipId);
+            if (!el) return;
+            el.textContent = urlText;
+            el.classList.remove('hidden');
+        }
+
+        function hideUrlTooltip(tooltipId) {
+            const el = document.getElementById(tooltipId);
+            if (!el) return;
+            el.classList.add('hidden');
+        }
+
+        // =========================================================================
+        // OZNAČOVÁNÍ STOP V PŘÍPADECH 1 & 2
+        // =========================================================================
+        function toggleWebZone(element) {
+            const caseKey = element.getAttribute('data-case');
+            if (state[`case${caseKey}`].submitted) return;
+
+            element.classList.toggle('selected');
+            document.getElementById(`warn-web${caseKey}`).classList.add('hidden');
+
+            const count = document.querySelectorAll(`.web-zone[data-case="${caseKey}"].selected`).length;
+            document.getElementById(`counter-case${caseKey}`).textContent = `${count} / 8`;
+            document.getElementById(`panel-count-${caseKey}`).textContent = count;
+        }
+
+        function submitWebCase(caseKey) {
+            const allZones = document.querySelectorAll(`.web-zone[data-case="${caseKey}"]`);
+            const selectedZones = document.querySelectorAll(`.web-zone[data-case="${caseKey}"].selected`);
+
+            if (selectedZones.length < 5) {
+                document.getElementById(`warn-web${caseKey}`).classList.remove('hidden');
+                return;
+            }
+
+            // Rozbalit detail certifikátu pro kontrolu
+            document.getElementById(`cert-case${caseKey}`).classList.remove('hidden');
+            document.getElementById(`btn-cert-case${caseKey}`).textContent = "− Skrýt certifikát";
+
+            const groundTruth = caseKey === 'A' ? explanationsA : explanationsB;
+            let found = 0;
+            let falsePositives = 0;
+
+            allZones.forEach(zone => {
+                zone.classList.add('locked');
+                const id = zone.getAttribute('data-id');
+                const isSelected = zone.classList.contains('selected');
+                const isActualClue = groundTruth.hasOwnProperty(id);
+
+                if (isActualClue && isSelected) {
+                    zone.classList.add('eval-correct');
+                    found++;
+                } else if (isActualClue && !isSelected) {
+                    zone.classList.add('eval-missed');
+                } else if (!isActualClue && isSelected) {
+                    zone.classList.add('eval-false');
+                    falsePositives++;
+                }
+            });
+
+            state[`case${caseKey}`] = { submitted: true, found, falsePositives };
+
+            document.getElementById(`panel-web${caseKey}-pending`).classList.add('hidden');
+            document.getElementById(`panel-web${caseKey}-done`).classList.remove('hidden');
+
+            document.getElementById(`score-text-${caseKey}`).textContent = `Odhaleno ${found} z 8 stop`;
+            const badge = document.getElementById(`badge-${caseKey}`);
+            badge.textContent = `${Math.round((found / 8) * 100)} %`;
+
+            let msg = found >= 6
+                ? "Skvělý postřeh! Odhalili jste většinu podvodných prvků na stránce."
+                : "Některé detaily unikly – prohlédněte si oranžově přerušovaně označené oblasti.";
+            if (falsePositives > 0) {
+                msg += ` (Pozor: označili jste také ${falsePositives} bezpečný prvek.)`;
+            }
+            document.getElementById(`feedback-msg-${caseKey}`).textContent = msg;
+
+            const summaryList = document.getElementById(`list-summary-${caseKey}`);
+            summaryList.innerHTML = '';
+            Object.keys(groundTruth).forEach(key => {
+                const zoneEl = document.querySelector(`.web-zone[data-id="${key}"]`);
+                const wasFound = zoneEl && zoneEl.classList.contains('eval-correct');
+                const row = document.createElement('div');
+                row.className = `p-2 rounded border ${wasFound ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-amber-50 border-amber-200 text-amber-950'}`;
+                row.innerHTML = `<strong>${wasFound ? '✓' : '!'} ${key}:</strong> ${groundTruth[key]}`;
+                summaryList.appendChild(row);
+            });
+        }
+
+        // =========================================================================
+        // ZÁVĚREČNÝ DOTAZNÍK (SLIDE 8)
+        // =========================================================================
+        function selectQuizOption(qNum, answer, btnEl) {
+            state.quiz[`q${qNum}`] = answer;
+            document.getElementById('quiz-warning').classList.add('hidden');
+
+            const container = document.getElementById(`q${qNum}-options`);
+            container.querySelectorAll('.quiz-btn').forEach(b => {
+                b.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
+                b.classList.add('border-slate-200');
+            });
+
+            btnEl.classList.remove('border-slate-200');
+            btnEl.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
+        }
+
+        function finishMission() {
+            if (!state.quiz.q1 || !state.quiz.q2 || !state.quiz.q3) {
+                document.getElementById('quiz-warning').classList.remove('hidden');
+                return;
+            }
+
+            const q1Correct = state.quiz.q1 === 'B';
+            const q2Correct = state.quiz.q2 === 'A';
+            const q3Correct = state.quiz.q3 === 'A';
+            const quizScore = (q1Correct ? 1 : 0) + (q2Correct ? 1 : 0) + (q3Correct ? 1 : 0);
+
+            const totalPoints = state.caseA.found + state.caseB.found + quizScore;
+            const maxPoints = 19;
+            const pct = Math.round((totalPoints / maxPoints) * 100);
+
+            document.getElementById('final-total-title').textContent = `Získali jste ${totalPoints} z ${maxPoints} bodů`;
+            const badge = document.getElementById('final-percent-badge');
+            badge.textContent = `${pct} %`;
+
+            if (pct >= 80) {
+                badge.className = "shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-emerald-100 text-emerald-800 text-center";
+            } else if (pct >= 55) {
+                badge.className = "shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-amber-100 text-amber-800 text-center";
+            } else {
+                badge.className = "shrink-0 px-6 py-3 rounded-2xl text-2xl font-black bg-red-100 text-red-800 text-center";
+            }
+
+            document.getElementById('res-box-A').textContent = `${state.caseA.found} / 8`;
+            document.getElementById('res-fp-A').textContent = `Chybně označené bezpečné prvky: ${state.caseA.falsePositives}`;
+
+            document.getElementById('res-box-B').textContent = `${state.caseB.found} / 8`;
+            document.getElementById('res-fp-B').textContent = `Chybně označené bezpečné prvky: ${state.caseB.falsePositives}`;
+
+            document.getElementById('res-box-Q').textContent = `${quizScore} / 3`;
+            document.getElementById('res-q-detail').textContent = `1: ${q1Correct ? '✓' : '×'} • 2: ${q2Correct ? '✓' : '×'} • 3: ${q3Correct ? '✓' : '×'}`;
+
+            const expContainer = document.getElementById('final-explanations');
+            expContainer.innerHTML = `
+                <div class="p-3.5 rounded-xl border ${q1Correct ? 'bg-emerald-50/60 border-emerald-200' : 'bg-amber-50/60 border-amber-200'}">
+                    <strong>1. URL a subdomény:</strong> Správně je <strong>b)</strong>. Hlavní doména se vždy čte těsně před prvním jednoduchým lomítkem <code>/</code> (tedy <code>prihlaseni-ucet.cz</code>). Část <code>steamcommunity.com</code> před ní je jen libovolně pojmenovaná subdoména útočníka.
+                </div>
+                <div class="p-3.5 rounded-xl border ${q2Correct ? 'bg-emerald-50/60 border-emerald-200' : 'bg-amber-50/60 border-amber-200'}">
+                    <strong>2. Krádež 2FA kódu v reálném čase:</strong> Správně je <strong>a)</strong>. Útočníkův server funguje jako prostředník – zadané heslo i 2FA kód okamžitě zadá na pravý Instagram a stihne účet převzít dřív, než platnost kódu vyprší.
+                </div>
+                <div class="p-3.5 rounded-xl border ${q3Correct ? 'bg-emerald-50/60 border-emerald-200' : 'bg-amber-50/60 border-amber-200'}">
+                    <strong>3. Příjem peněz vs. údaje z karty:</strong> Správně je <strong>a)</strong>. Pro přijetí peněz stačí číslo bankovního účtu – zadávání CVC kódu z karty nebo potvrzování platby v bance slouží vždy jen k odchozí platbě z tvého účtu.
+                </div>
+            `;
+
+            goToSlide(9);
+        }
+
+        // =========================================================================
+        // KOMPLETNÍ RESET PRO DALŠÍ SKUPINU
+        // =========================================================================
+        function resetStation() {
+            state.caseA = { submitted: false, found: 0, falsePositives: 0 };
+            state.caseB = { submitted: false, found: 0, falsePositives: 0 };
+            state.quiz = { q1: null, q2: null, q3: null };
+
+            document.querySelectorAll('.web-zone').forEach(z => {
+                z.classList.remove('selected', 'locked', 'eval-correct', 'eval-missed', 'eval-false');
+            });
+
+            ['A', 'B'].forEach(k => {
+                document.getElementById(`counter-case${k}`).textContent = '0 / 8';
+                document.getElementById(`panel-count-${k}`).textContent = '0';
+                document.getElementById(`warn-web${k}`).classList.add('hidden');
+                document.getElementById(`panel-web${k}-pending`).classList.remove('hidden');
+                document.getElementById(`panel-web${k}-done`).classList.add('hidden');
+                document.getElementById(`cert-case${k}`).classList.add('hidden');
+                document.getElementById(`btn-cert-case${k}`).textContent = '+ Detail certifikátu';
+            });
+
+            document.querySelectorAll('.quiz-btn').forEach(b => {
+                b.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
+                b.classList.add('border-slate-200');
+            });
+            document.getElementById('quiz-warning').classList.add('hidden');
+
+            goToSlide(1);
+        }
+
+        window.onload = function() {
+            goToSlide(1);
+        };
+    </script>
+</body>
+</html>
